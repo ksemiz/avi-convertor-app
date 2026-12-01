@@ -1,0 +1,335 @@
+package com.example.avitomp4converter.engine
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import com.example.avitomp4converter.model.ConversionItem
+import com.example.avitomp4converter.model.ConversionMode
+import com.example.avitomp4converter.model.ItemStatus
+import com.example.avitomp4converter.model.OutputDestination
+import com.example.avitomp4converter.model.QualityPreset
+import com.example.avitomp4converter.model.QueueState
+import com.example.avitomp4converter.service.ConversionForegroundService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
+
+object ConversionQueueManager {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val engine = SmartConversionEngine()
+
+    private val _state = MutableStateFlow(QueueState())
+    val state: StateFlow<QueueState> = _state.asStateFlow()
+
+    @Volatile
+    private var activeJob: Job? = null
+
+    @Volatile
+    private var cancelRequested: Boolean = false
+
+    fun addUris(context: Context, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val appContext = context.applicationContext
+
+        scope.launch {
+            val existingUris = _state.value.items
+                .filter { it.status == ItemStatus.QUEUED || it.status == ItemStatus.CONVERTING || it.status == ItemStatus.ANALYZING }
+                .map { it.sourceUri }
+                .toSet()
+
+            val newItems = mutableListOf<ConversionItem>()
+            for (uri in uris) {
+                if (uri in existingUris) continue
+                runCatching {
+                    appContext.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                val meta = MediaSaver.querySourceMetadata(appContext, uri)
+                newItems += ConversionItem(
+                    id = UUID.randomUUID().toString().take(10),
+                    sourceUri = uri,
+                    displayName = meta.displayName,
+                    outputFileName = MediaSaver.toMp4FileName(meta.displayName),
+                    sourceSizeBytes = meta.sizeBytes
+                )
+            }
+
+            if (newItems.isNotEmpty()) {
+                _state.update { current ->
+                    current.copy(
+                        items = current.items + newItems,
+                        statusBanner = "Added ${newItems.size} file${if (newItems.size > 1) "s" else ""} to queue"
+                    )
+                }
+            }
+        }
+    }
+
+    fun setMode(mode: ConversionMode) {
+        _state.update { it.copy(mode = mode) }
+    }
+
+    fun setQualityPreset(preset: QualityPreset) {
+        _state.update { it.copy(qualityPreset = preset) }
+    }
+
+    fun setDestination(destination: OutputDestination) {
+        _state.update { it.copy(destination = destination) }
+    }
+
+    fun dismissBanner() {
+        _state.update { it.copy(statusBanner = null) }
+    }
+
+    fun removeItem(id: String) {
+        _state.update { current ->
+            val target = current.items.firstOrNull { it.id == id } ?: return@update current
+            if (target.status == ItemStatus.ANALYZING ||
+                target.status == ItemStatus.CONVERTING ||
+                target.status == ItemStatus.SAVING
+            ) {
+                return@update current
+            }
+            current.copy(items = current.items.filterNot { it.id == id })
+        }
+    }
+
+    fun retryFailedOrCancelled(context: Context, id: String? = null) {
+        _state.update { current ->
+            val updated = current.items.map { item ->
+                val shouldReset = if (id != null) {
+                    item.id == id && (item.status == ItemStatus.FAILED || item.status == ItemStatus.CANCELLED)
+                } else {
+                    item.status == ItemStatus.FAILED || item.status == ItemStatus.CANCELLED
+                }
+                if (shouldReset) {
+                    item.copy(
+                        status = ItemStatus.QUEUED,
+                        progress = 0f,
+                        speedText = null,
+                        errorMessage = null
+                    )
+                } else {
+                    item
+                }
+            }
+            current.copy(items = updated, statusBanner = null)
+        }
+        startQueue(context)
+    }
+
+    fun clearFinished() {
+        _state.update { current ->
+            current.copy(
+                items = current.items.filter {
+                    it.status == ItemStatus.QUEUED ||
+                        it.status == ItemStatus.ANALYZING ||
+                        it.status == ItemStatus.CONVERTING ||
+                        it.status == ItemStatus.SAVING
+                },
+                statusBanner = null
+            )
+        }
+    }
+
+    fun startQueue(context: Context) {
+        val appContext = context.applicationContext
+        if (_state.value.isRunning) return
+        if (_state.value.items.none { it.status == ItemStatus.QUEUED }) return
+
+        cancelRequested = false
+        _state.update { it.copy(isRunning = true, statusBanner = null) }
+
+        val serviceIntent = Intent(appContext, ConversionForegroundService::class.java).apply {
+            action = ConversionForegroundService.ACTION_START
+        }
+        runCatching {
+            ContextCompat.startForegroundService(appContext, serviceIntent)
+        }
+
+        activeJob = scope.launch {
+            try {
+                processQueuedItems(appContext)
+            } finally {
+                val snap = _state.value
+                val doneCount = snap.items.count { it.status == ItemStatus.COMPLETED }
+                val failCount = snap.items.count { it.status == ItemStatus.FAILED }
+                val summary = when {
+                    cancelRequested -> "Conversion cancelled"
+                    failCount == 0 && doneCount > 0 ->
+                        "All $doneCount MP4 video${if (doneCount > 1) "s" else ""} saved to ${snap.destination.folderDisplay}"
+                    doneCount > 0 && failCount > 0 ->
+                        "Completed $doneCount, failed $failCount"
+                    failCount > 0 ->
+                        "Conversion failed ($failCount file${if (failCount > 1) "s" else ""})"
+                    else -> null
+                }
+                _state.update {
+                    it.copy(
+                        isRunning = false,
+                        statusBanner = summary
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelQueue() {
+        cancelRequested = true
+        engine.cancelActiveSession()
+        activeJob?.cancel()
+        _state.update { current ->
+            val updated = current.items.map { item ->
+                when (item.status) {
+                    ItemStatus.QUEUED,
+                    ItemStatus.ANALYZING,
+                    ItemStatus.CONVERTING,
+                    ItemStatus.SAVING -> item.copy(
+                        status = ItemStatus.CANCELLED,
+                        speedText = null,
+                        errorMessage = "Cancelled by user"
+                    )
+                    else -> item
+                }
+            }
+            current.copy(
+                items = updated,
+                isRunning = false,
+                statusBanner = "Conversion cancelled"
+            )
+        }
+    }
+
+    private suspend fun processQueuedItems(appContext: Context) {
+        while (!cancelRequested) {
+            val nextItem = _state.value.items.firstOrNull { it.status == ItemStatus.QUEUED } ?: break
+            val mode = _state.value.mode
+            val preset = _state.value.qualityPreset
+            val destination = _state.value.destination
+
+            var stagedInput: File? = null
+            var stagedOutput: File? = null
+
+            try {
+                updateItem(nextItem.id) {
+                    it.copy(
+                        status = ItemStatus.ANALYZING,
+                        progress = 0.02f,
+                        errorMessage = null,
+                        speedText = null
+                    )
+                }
+
+                stagedInput = engine.stageInputToCache(
+                    context = appContext,
+                    sourceUri = nextItem.sourceUri,
+                    itemId = nextItem.id,
+                    isCancelled = { cancelRequested }
+                )
+
+                val probe = engine.probeFile(stagedInput)
+                val stagingDir = File(appContext.cacheDir, "avi_staging").apply { mkdirs() }
+                stagedOutput = File(stagingDir, "out_${nextItem.id}.mp4")
+
+                updateItem(nextItem.id) {
+                    it.copy(
+                        status = ItemStatus.CONVERTING,
+                        durationMs = probe.durationMs,
+                        videoCodec = probe.videoCodec?.uppercase(),
+                        audioCodec = probe.audioCodec?.uppercase() ?: if (!probe.hasAudio) "NONE" else null,
+                        resolution = probe.resolution,
+                        progress = 0.05f
+                    )
+                }
+
+                engine.convertStagedAviToMp4(
+                    stagedInput = stagedInput,
+                    stagedOutput = stagedOutput,
+                    probe = probe,
+                    mode = mode,
+                    preset = preset,
+                    onStrategyChosen = { badge ->
+                        updateItem(nextItem.id) { it.copy(strategyBadge = badge) }
+                    },
+                    onProgress = { progress, speed ->
+                        updateItem(nextItem.id) {
+                            it.copy(
+                                progress = progress,
+                                speedText = speed
+                            )
+                        }
+                    }
+                )
+
+                if (cancelRequested) {
+                    throw CancellationException("Cancelled before saving")
+                }
+
+                updateItem(nextItem.id) {
+                    it.copy(status = ItemStatus.SAVING, progress = 0.98f, speedText = null)
+                }
+
+                val saved = MediaSaver.saveConvertedMp4(
+                    context = appContext,
+                    tempMp4File = stagedOutput,
+                    desiredFileName = nextItem.outputFileName,
+                    destination = destination
+                )
+
+                updateItem(nextItem.id) {
+                    it.copy(
+                        status = ItemStatus.COMPLETED,
+                        progress = 1f,
+                        speedText = null,
+                        outputUri = saved.uri,
+                        outputPathLabel = saved.pathLabel,
+                        outputSizeBytes = saved.sizeBytes
+                    )
+                }
+            } catch (ce: CancellationException) {
+                updateItem(nextItem.id) {
+                    it.copy(
+                        status = ItemStatus.CANCELLED,
+                        speedText = null,
+                        errorMessage = "Cancelled"
+                    )
+                }
+                throw ce
+            } catch (e: Throwable) {
+                updateItem(nextItem.id) {
+                    it.copy(
+                        status = ItemStatus.FAILED,
+                        speedText = null,
+                        errorMessage = e.message ?: "Conversion failed"
+                    )
+                }
+            } finally {
+                runCatching { stagedInput?.delete() }
+                runCatching { stagedOutput?.delete() }
+            }
+        }
+    }
+
+    private fun updateItem(id: String, transform: (ConversionItem) -> ConversionItem) {
+        _state.update { current ->
+            current.copy(
+                items = current.items.map { item ->
+                    if (item.id == id) transform(item) else item
+                }
+            )
+        }
+    }
+}

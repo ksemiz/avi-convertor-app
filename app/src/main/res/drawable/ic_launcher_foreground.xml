@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Video frame rounded card -->
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M30,34h48c3.3,0 6,2.7 6,6v28c0,3.3 -2.7,6 -6,6H30c-3.3,0 -6,-2.7 -6,-6V40c0,-3.3 2.7,-6 6,-6z" />
+    <!-- Play / Convert triangle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45,42v24l21,-12z" />
+    <!-- Circular conversion arrow arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,30 A26,26 0 0,1 74,32"
+        android:strokeWidth="3.6"
+        android:strokeColor="#87CFF9"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#87CFF9"
+        android:pathData="M76,35l-8,-1l5,-6z" />
+</vector>

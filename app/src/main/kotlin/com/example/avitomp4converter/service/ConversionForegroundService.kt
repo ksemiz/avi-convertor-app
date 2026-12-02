@@ -13,7 +13,9 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.example.avitomp4converter.MainActivity
+import com.example.avitomp4converter.R
 import com.example.avitomp4converter.engine.ConversionQueueManager
+import com.example.avitomp4converter.i18n.AppStrings
 import com.example.avitomp4converter.model.ItemStatus
 import com.example.avitomp4converter.model.QueueState
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +45,7 @@ class ConversionForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        ConversionQueueManager.initialize(this)
         ensureNotificationChannels()
     }
 
@@ -97,15 +100,16 @@ class ConversionForegroundService : Service() {
     }
 
     private fun buildProgressNotification(state: QueueState): Notification {
+        val strings = AppStrings.forLanguage(state.language)
         val active = state.activeItem
         val totalCount = state.items.size.coerceAtLeast(1)
         val finishedOrCurrentIdx = (state.completedCount + 1).coerceAtMost(totalCount)
         val percent = ((active?.progress ?: state.overallProgress) * 100f).toInt().coerceIn(0, 100)
 
         val title = if (active != null) {
-            "Converting $finishedOrCurrentIdx of $totalCount • ${active.displayName}"
+            strings.notifConvertingTitle(finishedOrCurrentIdx, totalCount, active.displayName)
         } else {
-            "Preparing AVI to MP4 conversion…"
+            strings.notifPreparingTitle
         }
 
         val detailParts = buildList {
@@ -141,11 +145,12 @@ class ConversionForegroundService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", cancelIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, strings.notifCancelAction, cancelIntent)
             .build()
     }
 
     private fun postCompletionNotificationIfNeeded(state: QueueState) {
+        val strings = AppStrings.forLanguage(state.language)
         val completed = state.items.count { it.status == ItemStatus.COMPLETED }
         val failed = state.items.count { it.status == ItemStatus.FAILED }
         if (completed == 0 && failed == 0) return
@@ -160,14 +165,14 @@ class ConversionForegroundService : Service() {
         )
 
         val title = if (failed == 0) {
-            "AVI to MP4 conversion complete"
+            strings.notifCompleteTitle
         } else {
-            "Conversion finished ($completed done, $failed failed)"
+            strings.notifFinishedMixedTitle(completed, failed)
         }
         val body = if (completed > 0) {
-            "Saved $completed MP4 file${if (completed > 1) "s" else ""} to ${state.destination.folderDisplay}"
+            strings.notifSavedBody(completed, state.destination.folderDisplay)
         } else {
-            "Tap to inspect conversion details"
+            strings.notifInspectBody
         }
 
         val notification = NotificationCompat.Builder(this, COMPLETE_CHANNEL_ID)
@@ -187,18 +192,18 @@ class ConversionForegroundService : Service() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val progressChannel = NotificationChannel(
                 PROGRESS_CHANNEL_ID,
-                "Conversion Progress",
+                getString(R.string.channel_progress_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Shows live AVI to MP4 batch conversion progress"
+                description = getString(R.string.channel_progress_desc)
                 setShowBadge(false)
             }
             val completeChannel = NotificationChannel(
                 COMPLETE_CHANNEL_ID,
-                "Conversion Completed",
+                getString(R.string.channel_complete_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Notifies when batch AVI to MP4 conversion finishes"
+                description = getString(R.string.channel_complete_desc)
             }
             nm.createNotificationChannel(progressChannel)
             nm.createNotificationChannel(completeChannel)
@@ -213,7 +218,6 @@ class ConversionForegroundService : Service() {
             "AVIToMP4Converter::BatchEncodingWakeLock"
         ).apply {
             setReferenceCounted(false)
-            // Up to 2 hours max safety timeout for large batch queues on Honor 90
             acquire(2 * 60 * 60 * 1000L)
         }
     }

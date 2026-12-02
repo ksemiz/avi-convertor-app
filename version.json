@@ -1,0 +1,7 @@
+{
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "apkUrl": "https://github.com/ksemiz/avi-convertor-app/raw/main/AVI-to-MP4-Converter-v1.1.0.apk",
+  "notesTr": "Türkçe dil desteği, yenilenen sade ana menü, isteğe bağlı gelişmiş ayarlar ve GitHub otomatik güncelleme sistemi eklendi.",
+  "notesEn": "Added Turkish language support, redesigned clean main menu, optional advanced settings, and automatic GitHub self-update system."
+}

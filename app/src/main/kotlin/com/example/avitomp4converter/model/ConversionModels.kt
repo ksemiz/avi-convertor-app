@@ -1,6 +1,7 @@
 package com.example.avitomp4converter.model
 
 import android.net.Uri
+import com.example.avitomp4converter.i18n.AppLanguage
 
 enum class ConversionMode(val title: String, val subtitle: String) {
     SMART(
@@ -57,9 +58,11 @@ data class ConversionItem(
 data class QueueState(
     val items: List<ConversionItem> = emptyList(),
     val isRunning: Boolean = false,
+    val language: AppLanguage = AppLanguage.SYSTEM,
     val mode: ConversionMode = ConversionMode.SMART,
     val qualityPreset: QualityPreset = QualityPreset.BALANCED,
     val destination: OutputDestination = OutputDestination.MOVIES,
+    val autoUpdateEnabled: Boolean = true,
     val statusBanner: String? = null
 ) {
     val queuedCount: Int

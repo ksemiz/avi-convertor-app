@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">AVI MP4 Dönüştürücü</string>
+    <string name="channel_progress_name">Dönüştürme İlerlemesi</string>
+    <string name="channel_progress_desc">Canlı AVI - MP4 toplu dönüştürme ilerlemesini gösterir</string>
+    <string name="channel_complete_name">Dönüştürme Tamamlandı</string>
+    <string name="channel_complete_desc">AVI - MP4 dönüştürme işlemi bittiğinde bildirim gönderir</string>
+    <string name="channel_update_name">Uygulama Güncellemeleri</string>
+    <string name="channel_update_desc">GitHub üzerinde yeni sürüm yayınlandığında bildirir ve otomatik günceller</string>
+</resources>

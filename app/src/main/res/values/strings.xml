@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">AVI to MP4 Converter</string>
+    <string name="channel_progress_name">Conversion Progress</string>
+    <string name="channel_progress_desc">Shows live AVI to MP4 batch conversion progress</string>
+    <string name="channel_complete_name">Conversion Completed</string>
+    <string name="channel_complete_desc">Notifies when batch AVI to MP4 conversion finishes</string>
+    <string name="channel_update_name">App Updates</string>
+    <string name="channel_update_desc">Notifies when a new version is pushed to GitHub and installs updates</string>
 </resources>

@@ -12,6 +12,8 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import com.example.avitomp4converter.data.AppPreferences
+import com.example.avitomp4converter.i18n.AppStrings
 import com.example.avitomp4converter.model.OutputDestination
 import java.io.File
 import java.io.FileInputStream
@@ -200,6 +202,7 @@ object MediaSaver {
     }
 
     fun playVideo(context: Context, uri: Uri) {
+        val strings = AppStrings.forLanguage(AppPreferences.load(context).language)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "video/mp4")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -207,11 +210,12 @@ object MediaSaver {
         runCatching {
             context.startActivity(intent)
         }.onFailure {
-            Toast.makeText(context, "No video player app found to open MP4.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.noVideoPlayerToast, Toast.LENGTH_SHORT).show()
         }
     }
 
     fun shareVideo(context: Context, uri: Uri, title: String) {
+        val strings = AppStrings.forLanguage(AppPreferences.load(context).language)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "video/mp4"
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -219,13 +223,13 @@ object MediaSaver {
             clipData = ClipData.newRawUri(title, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(shareIntent, "Share MP4 video").apply {
+        val chooser = Intent.createChooser(shareIntent, strings.shareChooserTitle).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching {
             context.startActivity(chooser)
         }.onFailure {
-            Toast.makeText(context, "Unable to open Share menu.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.shareErrorToast, Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -4,6 +4,14 @@ Native Kotlin + Jetpack Compose Android application that converts single or batc
 
 ## Key Features
 
+- **Turkish & English Localization (`TR` / `EN`)**:
+  - Automatic system language detection (`Türkçe` / `English`) plus instant one-tap in-app language switching across UI and notifications.
+- **Clean Main Menu & Simplified Settings**:
+  - Dedicated **Main Menu (`Ana Menü` / `Convert`)** and **Settings (`Ayarlar`)** navigation.
+  - Simple everyday settings (**Language**, **Save Folder**, **Automatic Updates**) up front, with codec & CRF controls tucked inside an optional expandable **Advanced Settings (`Gelişmiş Ayarlar`)** section.
+- **GitHub Auto-Update & Push Notification**:
+  - Checks `ksemiz/avi-convertor-app` (`version.json`, GitHub Releases, and repo `.apk` files) on startup and periodically in the background.
+  - Sends a high-priority notification whenever a new version is pushed to GitHub, automatically downloads the new APK with progress updates, and triggers `PackageInstaller` self-installation.
 - **Android Compatibility**: `minSdk = 24` (Android 7.0+, well above Android 5.5) and `targetSdk = 35` with 16 KB page-size alignment and `arm64-v8a` native libraries for **Honor 90** (MagicOS / Snapdragon 7 Gen 1).
 - **Smart Mode (Default)**:
   - Inspects streams via `FFprobeKit`.

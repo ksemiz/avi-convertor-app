@@ -1,28 +1,41 @@
 package com.example.avitomp4converter
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import com.example.avitomp4converter.engine.ConversionQueueManager
 import com.example.avitomp4converter.ui.main.MainScreen
 import com.example.avitomp4converter.ui.theme.AVIToMP4ConverterTheme
+import com.example.avitomp4converter.update.GitHubUpdateManager
 
 class MainActivity : ComponentActivity() {
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Optional notification permission requested so update & conversion alerts appear */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ConversionQueueManager.initialize(this)
+        GitHubUpdateManager.initialize(this)
         enableEdgeToEdge()
 
+        requestNotificationPermissionIfNeeded()
+
         if (savedInstanceState == null) {
-            handleIncomingShareIntent(intent)
+            handleIncomingIntent(intent)
         }
 
         setContent {
@@ -37,14 +50,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIncomingShareIntent(intent)
+    override fun onStart() {
+        super.onStart()
+        GitHubUpdateManager.onAppForegroundChanged(this, true)
     }
 
-    private fun handleIncomingShareIntent(intent: Intent?) {
+    override fun onStop() {
+        GitHubUpdateManager.onAppForegroundChanged(this, false)
+        super.onStop()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
         when (intent.action) {
+            GitHubUpdateManager.ACTION_INSTALL_READY_UPDATE -> {
+                GitHubUpdateManager.startUpdateNow(this)
+            }
             Intent.ACTION_SEND -> {
                 val uri = extractSingleStreamUri(intent)
                 if (uri != null) {

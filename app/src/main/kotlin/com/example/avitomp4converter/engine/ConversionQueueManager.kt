@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
+import com.example.avitomp4converter.data.AppPreferences
+import com.example.avitomp4converter.i18n.AppLanguage
+import com.example.avitomp4converter.i18n.AppStrings
+import com.example.avitomp4converter.i18n.AppText
 import com.example.avitomp4converter.model.ConversionItem
 import com.example.avitomp4converter.model.ConversionMode
 import com.example.avitomp4converter.model.ItemStatus
@@ -33,18 +37,43 @@ object ConversionQueueManager {
     val state: StateFlow<QueueState> = _state.asStateFlow()
 
     @Volatile
+    private var initialized: Boolean = false
+
+    @Volatile
     private var activeJob: Job? = null
 
     @Volatile
     private var cancelRequested: Boolean = false
 
+    fun initialize(context: Context) {
+        if (initialized) return
+        val saved = AppPreferences.load(context)
+        _state.update { current ->
+            current.copy(
+                language = saved.language,
+                mode = saved.mode,
+                qualityPreset = saved.qualityPreset,
+                destination = saved.destination,
+                autoUpdateEnabled = saved.autoUpdateEnabled
+            )
+        }
+        initialized = true
+    }
+
+    private fun currentStrings(): AppText = AppStrings.forLanguage(_state.value.language)
+
     fun addUris(context: Context, uris: List<Uri>) {
         if (uris.isEmpty()) return
         val appContext = context.applicationContext
+        initialize(appContext)
 
         scope.launch {
             val existingUris = _state.value.items
-                .filter { it.status == ItemStatus.QUEUED || it.status == ItemStatus.CONVERTING || it.status == ItemStatus.ANALYZING }
+                .filter {
+                    it.status == ItemStatus.QUEUED ||
+                        it.status == ItemStatus.CONVERTING ||
+                        it.status == ItemStatus.ANALYZING
+                }
                 .map { it.sourceUri }
                 .toSet()
 
@@ -68,26 +97,53 @@ object ConversionQueueManager {
             }
 
             if (newItems.isNotEmpty()) {
+                val strings = currentStrings()
                 _state.update { current ->
                     current.copy(
                         items = current.items + newItems,
-                        statusBanner = "Added ${newItems.size} file${if (newItems.size > 1) "s" else ""} to queue"
+                        statusBanner = strings.bannerAddedFiles(newItems.size)
                     )
                 }
             }
         }
     }
 
-    fun setMode(mode: ConversionMode) {
+    fun setLanguage(language: AppLanguage, context: Context? = null) {
+        context?.let { AppPreferences.saveLanguage(it, language) }
+        _state.update { it.copy(language = language, statusBanner = null) }
+    }
+
+    fun setMode(mode: ConversionMode, context: Context? = null) {
+        context?.let { AppPreferences.saveMode(it, mode) }
         _state.update { it.copy(mode = mode) }
     }
 
-    fun setQualityPreset(preset: QualityPreset) {
+    fun setQualityPreset(preset: QualityPreset, context: Context? = null) {
+        context?.let { AppPreferences.saveQuality(it, preset) }
         _state.update { it.copy(qualityPreset = preset) }
     }
 
-    fun setDestination(destination: OutputDestination) {
+    fun setDestination(destination: OutputDestination, context: Context? = null) {
+        context?.let { AppPreferences.saveDestination(it, destination) }
         _state.update { it.copy(destination = destination) }
+    }
+
+    fun setAutoUpdateEnabled(enabled: Boolean, context: Context? = null) {
+        context?.let { AppPreferences.saveAutoUpdate(it, enabled) }
+        _state.update { it.copy(autoUpdateEnabled = enabled) }
+    }
+
+    fun resetAdvancedDefaults(context: Context? = null) {
+        context?.let {
+            AppPreferences.saveMode(it, ConversionMode.SMART)
+            AppPreferences.saveQuality(it, QualityPreset.BALANCED)
+        }
+        _state.update {
+            it.copy(
+                mode = ConversionMode.SMART,
+                qualityPreset = QualityPreset.BALANCED
+            )
+        }
     }
 
     fun dismissBanner() {
@@ -147,6 +203,7 @@ object ConversionQueueManager {
 
     fun startQueue(context: Context) {
         val appContext = context.applicationContext
+        initialize(appContext)
         if (_state.value.isRunning) return
         if (_state.value.items.none { it.status == ItemStatus.QUEUED }) return
 
@@ -165,16 +222,17 @@ object ConversionQueueManager {
                 processQueuedItems(appContext)
             } finally {
                 val snap = _state.value
+                val strings = AppStrings.forLanguage(snap.language)
                 val doneCount = snap.items.count { it.status == ItemStatus.COMPLETED }
                 val failCount = snap.items.count { it.status == ItemStatus.FAILED }
                 val summary = when {
-                    cancelRequested -> "Conversion cancelled"
+                    cancelRequested -> strings.bannerCancelled
                     failCount == 0 && doneCount > 0 ->
-                        "All $doneCount MP4 video${if (doneCount > 1) "s" else ""} saved to ${snap.destination.folderDisplay}"
+                        strings.bannerAllSaved(doneCount, snap.destination.folderDisplay)
                     doneCount > 0 && failCount > 0 ->
-                        "Completed $doneCount, failed $failCount"
+                        strings.bannerMixedResult(doneCount, failCount)
                     failCount > 0 ->
-                        "Conversion failed ($failCount file${if (failCount > 1) "s" else ""})"
+                        strings.bannerFailedCount(failCount)
                     else -> null
                 }
                 _state.update {
@@ -191,6 +249,7 @@ object ConversionQueueManager {
         cancelRequested = true
         engine.cancelActiveSession()
         activeJob?.cancel()
+        val strings = currentStrings()
         _state.update { current ->
             val updated = current.items.map { item ->
                 when (item.status) {
@@ -200,7 +259,7 @@ object ConversionQueueManager {
                     ItemStatus.SAVING -> item.copy(
                         status = ItemStatus.CANCELLED,
                         speedText = null,
-                        errorMessage = "Cancelled by user"
+                        errorMessage = strings.bannerCancelled
                     )
                     else -> item
                 }
@@ -208,7 +267,7 @@ object ConversionQueueManager {
             current.copy(
                 items = updated,
                 isRunning = false,
-                statusBanner = "Conversion cancelled"
+                statusBanner = strings.bannerCancelled
             )
         }
     }
@@ -216,9 +275,11 @@ object ConversionQueueManager {
     private suspend fun processQueuedItems(appContext: Context) {
         while (!cancelRequested) {
             val nextItem = _state.value.items.firstOrNull { it.status == ItemStatus.QUEUED } ?: break
-            val mode = _state.value.mode
-            val preset = _state.value.qualityPreset
-            val destination = _state.value.destination
+            val snap = _state.value
+            val mode = snap.mode
+            val preset = snap.qualityPreset
+            val destination = snap.destination
+            val strings = AppStrings.forLanguage(snap.language)
 
             var stagedInput: File? = null
             var stagedOutput: File? = null
@@ -261,6 +322,7 @@ object ConversionQueueManager {
                     probe = probe,
                     mode = mode,
                     preset = preset,
+                    strings = strings,
                     onStrategyChosen = { badge ->
                         updateItem(nextItem.id) { it.copy(strategyBadge = badge) }
                     },
@@ -304,7 +366,7 @@ object ConversionQueueManager {
                     it.copy(
                         status = ItemStatus.CANCELLED,
                         speedText = null,
-                        errorMessage = "Cancelled"
+                        errorMessage = strings.bannerCancelled
                     )
                 }
                 throw ce

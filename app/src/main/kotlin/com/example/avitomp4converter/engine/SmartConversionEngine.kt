@@ -6,6 +6,8 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFmpegSession
 import com.arthenica.ffmpegkit.FFprobeKit
 import com.arthenica.ffmpegkit.ReturnCode
+import com.example.avitomp4converter.i18n.AppText
+import com.example.avitomp4converter.i18n.EnglishStrings
 import com.example.avitomp4converter.model.ConversionMode
 import com.example.avitomp4converter.model.QualityPreset
 import kotlinx.coroutines.CancellationException
@@ -107,6 +109,7 @@ class SmartConversionEngine {
         probe: ProbeSummary,
         mode: ConversionMode,
         preset: QualityPreset,
+        strings: AppText = EnglishStrings,
         onStrategyChosen: (String) -> Unit,
         onProgress: (progress: Float, speedText: String?) -> Unit
     ) {
@@ -118,9 +121,9 @@ class SmartConversionEngine {
 
         if (canCopyVideo) {
             val fastBadge = if (!probe.hasAudio || canCopyAudio) {
-                "Lossless Fast Copy"
+                strings.badgeLosslessCopy
             } else {
-                "Video Copy + AAC"
+                strings.badgeVideoCopyAac
             }
             onStrategyChosen(fastBadge)
 
@@ -145,7 +148,7 @@ class SmartConversionEngine {
             runCatching { stagedOutput.delete() }
         }
 
-        onStrategyChosen("H.264 + AAC (${preset.label})")
+        onStrategyChosen(strings.badgeH264Encode(preset))
         val encodeArgs = buildEncodeArguments(
             inputPath = stagedInput.absolutePath,
             outputPath = stagedOutput.absolutePath,

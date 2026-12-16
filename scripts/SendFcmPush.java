@@ -15,8 +15,6 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Zero-dependency FCM HTTP v1 topic push sender using JDK standard library only.
@@ -228,10 +226,35 @@ public final class SendFcmPush {
     }
 
     private static String extractJsonString(String json, String key) {
-        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
-        Matcher m = p.matcher(json);
-        if (!m.find()) return "";
-        return unescapeJson(m.group(1));
+        String needle = "\"" + key + "\"";
+        int idx = 0;
+        while (true) {
+            idx = json.indexOf(needle, idx);
+            if (idx < 0) return "";
+            int pos = idx + needle.length();
+            while (pos < json.length() && Character.isWhitespace(json.charAt(pos))) pos++;
+            if (pos < json.length() && json.charAt(pos) == ':') {
+                pos++;
+                while (pos < json.length() && Character.isWhitespace(json.charAt(pos))) pos++;
+                if (pos < json.length() && json.charAt(pos) == '"') {
+                    pos++;
+                    StringBuilder raw = new StringBuilder();
+                    while (pos < json.length()) {
+                        char c = json.charAt(pos++);
+                        if (c == '"') {
+                            return unescapeJson(raw.toString());
+                        }
+                        if (c == '\\' && pos < json.length()) {
+                            raw.append(c).append(json.charAt(pos++));
+                        } else {
+                            raw.append(c);
+                        }
+                    }
+                    return "";
+                }
+            }
+            idx += needle.length();
+        }
     }
 
     private static String unescapeJson(String s) {

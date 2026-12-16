@@ -6,4 +6,6 @@
     <string name="channel_complete_desc">Notifies when AVI to MP4 or MP4 to MP3 conversion finishes</string>
     <string name="channel_update_name">App Updates</string>
     <string name="channel_update_desc">Notifies when a new version is pushed to GitHub and installs updates</string>
+    <string name="channel_announcements_name">Announcements &amp; Instant Alerts</string>
+    <string name="channel_announcements_desc">Instant push notifications and update alerts</string>
 </resources>

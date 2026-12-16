@@ -22,8 +22,8 @@ enum class UpdatePhase {
 }
 
 data class UpdateUiState(
-    val currentVersionName: String = "1.2.0",
-    val currentVersionCode: Int = 3,
+    val currentVersionName: String = "1.3.0",
+    val currentVersionCode: Int = 4,
     val autoUpdateEnabled: Boolean = true,
     val phase: UpdatePhase = UpdatePhase.IDLE,
     val availableVersion: RemoteVersionInfo? = null,

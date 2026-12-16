@@ -20,8 +20,8 @@ android {
     applicationId = "com.example.avitomp4converter"
     minSdk = 24
     targetSdk = 35
-    versionCode = 3
-    versionName = "1.2.0"
+    versionCode = 4
+    versionName = "1.3.0"
 
     ndk {
       // Honor 90 uses arm64-v8a; armeabi-v7a supports older 32-bit Android 7.0+ devices
@@ -89,12 +89,17 @@ dependencies {
 
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.fragment)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
   implementation(libs.kotlinx.coroutines.android)
 
   // FFmpeg / FFprobe engine (16 KB page aligned, arm64-v8a optimized, includes libmp3lame + libx264)
   implementation(libs.ffmpeg.kit.full.gpl)
+
+  // Firebase Cloud Messaging (instant high-priority push notifications & update triggers)
+  implementation(platform(libs.firebase.bom))
+  implementation(libs.firebase.messaging)
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
@@ -124,4 +129,8 @@ dependencies {
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+}
+
+if (file("google-services.json").exists()) {
+  apply(plugin = "com.google.gms.google-services")
 }

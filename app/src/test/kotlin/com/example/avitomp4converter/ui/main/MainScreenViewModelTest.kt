@@ -7,12 +7,14 @@ import com.example.avitomp4converter.model.ConversionMode
 import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
+import com.example.avitomp4converter.push.PushNotificationManager
 import com.example.avitomp4converter.update.GitHubUpdateChecker
 import com.example.avitomp4converter.update.RemoteVersionInfo
 import com.example.avitomp4converter.update.VersionComparator
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertNotNull
+import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -162,5 +164,41 @@ class MainScreenViewModelTest {
         val parsedContents = GitHubUpdateChecker.parseGitHubContentsJson(contentsJson, null)
         assertNotNull(parsedContents)
         assertEquals("1.4.0", parsedContents?.versionName)
+    }
+
+    @Test
+    fun pushNotificationManager_resolvesLocalizedPayloadsAndUpdateTriggers() {
+        val localizedData = mapOf(
+            "type" to "update",
+            "titleTr" to "Yeni Sürüm",
+            "bodyTr" to "Hemen güncelleyin",
+            "titleEn" to "New Version",
+            "bodyEn" to "Update now"
+        )
+        val trResolved = PushNotificationManager.resolvePayload(localizedData, null, null, isTurkish = true)
+        assertNotNull(trResolved)
+        assertEquals("Yeni Sürüm", trResolved?.title)
+        assertEquals("Hemen güncelleyin", trResolved?.body)
+        assertTrue(trResolved?.isUpdateTrigger == true)
+
+        val enResolved = PushNotificationManager.resolvePayload(localizedData, null, null, isTurkish = false)
+        assertNotNull(enResolved)
+        assertEquals("New Version", enResolved?.title)
+        assertEquals("Update now", enResolved?.body)
+        assertTrue(enResolved?.isUpdateTrigger == true)
+
+        val genericFallback = PushNotificationManager.resolvePayload(
+            data = mapOf("title" to "Duyuru", "body" to "Merhaba"),
+            fallbackTitle = null,
+            fallbackBody = null,
+            isTurkish = false
+        )
+        assertNotNull(genericFallback)
+        assertEquals("Duyuru", genericFallback?.title)
+        assertEquals("Merhaba", genericFallback?.body)
+        assertFalse(genericFallback?.isUpdateTrigger == true)
+
+        val empty = PushNotificationManager.resolvePayload(emptyMap(), null, null, isTurkish = true)
+        assertNull(empty)
     }
 }

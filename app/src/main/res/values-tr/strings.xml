@@ -6,4 +6,6 @@
     <string name="channel_complete_desc">AVI - MP4 veya MP4 - MP3 dönüştürme işlemi bittiğinde bildirim gönderir</string>
     <string name="channel_update_name">Uygulama Güncellemeleri</string>
     <string name="channel_update_desc">GitHub üzerinde yeni sürüm yayınlandığında bildirir ve otomatik günceller</string>
+    <string name="channel_announcements_name">Duyurular ve Anlık Bildirimler</string>
+    <string name="channel_announcements_desc">Anlık push bildirimleri ve güncelleme duyuruları</string>
 </resources>

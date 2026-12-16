@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.example.avitomp4converter.engine.ConversionQueueManager
+import com.example.avitomp4converter.push.PushNotificationManager
 import com.example.avitomp4converter.ui.main.MainScreen
 import com.example.avitomp4converter.ui.theme.AVIToMP4ConverterTheme
 import com.example.avitomp4converter.update.GitHubUpdateManager
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ConversionQueueManager.initialize(this)
         GitHubUpdateManager.initialize(this)
+        PushNotificationManager.initializeAndSubscribe(this)
         enableEdgeToEdge()
 
         requestNotificationPermissionIfNeeded()

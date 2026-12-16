@@ -20,3 +20,6 @@ local.properties
 *.p12
 keystore.properties
 signing-lineage.bin
+*service-account*.json
+firebase-adminsdk-*.json
+app/google-services.json

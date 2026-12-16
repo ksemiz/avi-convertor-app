@@ -13,6 +13,10 @@ Native Kotlin + Jetpack Compose Android application that converts single or batc
 - **Clean Main Menu & Simplified Settings**:
   - Dedicated **Main Menu (`Ana Menü` / `Convert`)** and **Settings (`Ayarlar`)** navigation.
   - Simple everyday settings (**Language**, **Save Folder**, **Automatic Updates**) up front, with codec & quality controls tucked inside an optional expandable **Advanced Settings (`Gelişmiş Ayarlar`)** section.
+- **Instant Push Notifications (Firebase Cloud Messaging / FCM)**:
+  - Subscribes every device automatically to the `all_users` topic (`AppFirebaseMessagingService` + `PushNotificationManager`).
+  - High-priority data messages wake dormant devices within seconds—even if the app hasn't been opened for days—to display localized announcements or immediately trigger `GitHubUpdateManager` checks.
+  - Send instant pushes directly from the workspace with `.\scripts\send-push.ps1` (zero external dependencies; runs on JDK via `scripts/SendFcmPush.java`).
 - **GitHub Auto-Update & Push Notification**:
   - Checks `ksemiz/avi-convertor-app` (`version.json`, GitHub Releases, and repo `.apk` files) on startup and every 2 hours in the background via HTTPS-only trusted GitHub hosts.
   - Sends a high-priority notification with localized release notes whenever a new version is pushed to GitHub, verifies the downloaded APK's **SHA-256** checksum and package signature, and launches Android's standard user-confirmed update flow.

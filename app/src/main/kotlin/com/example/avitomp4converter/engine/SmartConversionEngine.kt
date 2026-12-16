@@ -41,10 +41,15 @@ class SmartConversionEngine {
         context: Context,
         sourceUri: Uri,
         itemId: String,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        sourceExtension: String = "avi"
     ): File {
         val stagingDir = File(context.cacheDir, "avi_staging").apply { mkdirs() }
-        val stagedFile = File(stagingDir, "in_${itemId}.avi")
+        val safeExt = sourceExtension.lowercase(Locale.ROOT)
+            .filter { it.isLetterOrDigit() }
+            .take(5)
+            .ifEmpty { "bin" }
+        val stagedFile = File(stagingDir, "in_${itemId}.$safeExt")
 
         context.contentResolver.openInputStream(sourceUri)?.use { input ->
             FileOutputStream(stagedFile).use { output ->
@@ -58,7 +63,7 @@ class SmartConversionEngine {
                     output.write(buffer, 0, read)
                 }
             }
-        } ?: throw IllegalArgumentException("Cannot read selected AVI file. Please re-select the file.")
+        } ?: throw IllegalArgumentException("Cannot read selected file. Please re-select the file.")
 
         if (stagedFile.length() == 0L) {
             throw IllegalArgumentException("Selected video file is empty (0 bytes).")
@@ -165,6 +170,70 @@ class SmartConversionEngine {
         if (!encodeOutcome.isSuccess || !stagedOutput.exists() || stagedOutput.length() == 0L) {
             throw IllegalStateException(encodeOutcome.errorSummary ?: "FFmpeg conversion failed")
         }
+    }
+
+    /**
+     * Extracts the first audio track of a video (MP4, MKV, AVI, MOV, 3GP, WEBM...) into an MP3 file.
+     * - Source audio already MP3  -> lossless stream copy (instant)
+     * - Anything else (AAC, AC3, Opus, PCM...) -> LAME MP3 encode at the preset bitrate
+     */
+    suspend fun convertStagedToMp3(
+        stagedInput: File,
+        stagedOutput: File,
+        probe: ProbeSummary,
+        preset: QualityPreset,
+        strings: AppText = EnglishStrings,
+        onStrategyChosen: (String) -> Unit,
+        onProgress: (progress: Float, speedText: String?) -> Unit
+    ) {
+        if (!probe.hasAudio) {
+            throw IllegalStateException(strings.errorNoAudioTrack)
+        }
+
+        if (probe.audioCodec == "mp3") {
+            onStrategyChosen(strings.badgeMp3Copy)
+            val copyOutcome = runFfmpegSuspend(
+                args = buildMp3Arguments(stagedInput.absolutePath, stagedOutput.absolutePath, copy = true, bitrate = preset.mp3Bitrate),
+                durationMs = probe.durationMs,
+                onProgress = onProgress
+            )
+            if (copyOutcome.isSuccess && stagedOutput.exists() && stagedOutput.length() > 0L) {
+                return
+            }
+            runCatching { stagedOutput.delete() }
+        }
+
+        onStrategyChosen(strings.badgeMp3Encode(preset))
+        val encodeOutcome = runFfmpegSuspend(
+            args = buildMp3Arguments(stagedInput.absolutePath, stagedOutput.absolutePath, copy = false, bitrate = preset.mp3Bitrate),
+            durationMs = probe.durationMs,
+            onProgress = onProgress
+        )
+        if (!encodeOutcome.isSuccess || !stagedOutput.exists() || stagedOutput.length() == 0L) {
+            throw IllegalStateException(encodeOutcome.errorSummary ?: "MP3 conversion failed")
+        }
+    }
+
+    private fun buildMp3Arguments(
+        inputPath: String,
+        outputPath: String,
+        copy: Boolean,
+        bitrate: String
+    ): Array<String> {
+        val args = mutableListOf(
+            "-y",
+            "-i", inputPath,
+            "-map", "0:a:0",
+            "-vn", "-sn", "-dn",
+            "-map_metadata", "0"
+        )
+        if (copy) {
+            args += listOf("-c:a", "copy")
+        } else {
+            args += listOf("-c:a", "libmp3lame", "-b:a", bitrate)
+        }
+        args += listOf("-id3v2_version", "3", "-f", "mp3", outputPath)
+        return args.toTypedArray()
     }
 
     private fun buildRemuxArguments(

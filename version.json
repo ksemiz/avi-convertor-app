@@ -1,7 +1,8 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
-  "apkUrl": "https://github.com/ksemiz/avi-convertor-app/raw/main/AVI-to-MP4-Converter-v1.1.0.apk",
-  "notesTr": "Türkçe dil desteği, yenilenen sade ana menü, isteğe bağlı gelişmiş ayarlar ve GitHub otomatik güncelleme sistemi eklendi.",
-  "notesEn": "Added Turkish language support, redesigned clean main menu, optional advanced settings, and automatic GitHub self-update system."
+  "versionCode": 3,
+  "versionName": "1.2.0",
+  "apkUrl": "https://github.com/ksemiz/avi-convertor-app/raw/main/AVI-to-MP4-Converter-v1.2.0.apk",
+  "sha256": "286fdb6fae433e0ff6850134e4db4e8a542a9f5a3c49efa9eca60f7416b02ec8",
+  "notesTr": "MP4'ten MP3'e dönüştürücü eklendi! Videoların sesini yüksek kaliteli MP3 (320/192/128 kbps) olarak Müzik klasörüne kaydedin. Ayrıca 4096-bit dijital imza (v3 anahtar rotasyonu) ve güvenlik iyileştirmeleri yapıldı.",
+  "notesEn": "Added MP4 to MP3 converter! Extract audio from videos as high-quality MP3 (320/192/128 kbps) to your Music folder, plus 4096-bit digital release signing (v3 key rotation) and security hardening."
 }

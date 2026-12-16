@@ -3,11 +3,13 @@ package com.example.avitomp4converter.data
 import android.content.Context
 import com.example.avitomp4converter.i18n.AppLanguage
 import com.example.avitomp4converter.model.ConversionMode
+import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
 
 data class SavedSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
+    val conversionType: ConversionType = ConversionType.VIDEO_TO_MP4,
     val mode: ConversionMode = ConversionMode.SMART,
     val qualityPreset: QualityPreset = QualityPreset.BALANCED,
     val destination: OutputDestination = OutputDestination.MOVIES,
@@ -17,6 +19,7 @@ data class SavedSettings(
 object AppPreferences {
     private const val PREFS_NAME = "avi_mp4_converter_prefs"
     private const val KEY_LANGUAGE = "language"
+    private const val KEY_CONVERSION_TYPE = "conversion_type"
     private const val KEY_MODE = "conversion_mode"
     private const val KEY_QUALITY = "quality_preset"
     private const val KEY_DESTINATION = "output_destination"
@@ -36,9 +39,13 @@ object AppPreferences {
             ?.let { name -> OutputDestination.entries.firstOrNull { it.name == name } }
             ?: OutputDestination.MOVIES
         val autoUpdate = prefs.getBoolean(KEY_AUTO_UPDATE, true)
+        val conversionType = prefs.getString(KEY_CONVERSION_TYPE, null)
+            ?.let { name -> ConversionType.entries.firstOrNull { it.name == name } }
+            ?: ConversionType.VIDEO_TO_MP4
 
         return SavedSettings(
             language = language,
+            conversionType = conversionType,
             mode = mode,
             qualityPreset = quality,
             destination = destination,
@@ -48,6 +55,10 @@ object AppPreferences {
 
     fun saveLanguage(context: Context, language: AppLanguage) {
         prefs(context).edit().putString(KEY_LANGUAGE, language.code).apply()
+    }
+
+    fun saveConversionType(context: Context, type: ConversionType) {
+        prefs(context).edit().putString(KEY_CONVERSION_TYPE, type.name).apply()
     }
 
     fun saveMode(context: Context, mode: ConversionMode) {

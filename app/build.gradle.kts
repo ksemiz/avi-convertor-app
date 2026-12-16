@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+}
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+  if (keystorePropsFile.exists()) {
+    keystorePropsFile.inputStream().use { load(it) }
+  }
 }
 
 android {
@@ -11,8 +20,8 @@ android {
     applicationId = "com.example.avitomp4converter"
     minSdk = 24
     targetSdk = 35
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "1.2.0"
 
     ndk {
       // Honor 90 uses arm64-v8a; armeabi-v7a supports older 32-bit Android 7.0+ devices
@@ -20,10 +29,31 @@ android {
     }
   }
 
+  signingConfigs {
+    create("release") {
+      val storePath = keystoreProps.getProperty("storeFile")
+      if (!storePath.isNullOrBlank() && rootProject.file(storePath).exists()) {
+        storeFile = rootProject.file(storePath)
+        storePassword = keystoreProps.getProperty("storePassword")
+        keyAlias = keystoreProps.getProperty("keyAlias")
+        keyPassword = keystoreProps.getProperty("keyPassword")
+        enableV1Signing = true
+        enableV2Signing = true
+        enableV3Signing = true
+      } else {
+        val debugConfig = signingConfigs.getByName("debug")
+        storeFile = debugConfig.storeFile
+        storePassword = debugConfig.storePassword
+        keyAlias = debugConfig.keyAlias
+        keyPassword = debugConfig.keyPassword
+      }
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
-      signingConfig = signingConfigs.getByName("debug")
+      signingConfig = signingConfigs.getByName("release")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }
@@ -63,8 +93,8 @@ dependencies {
   implementation(libs.androidx.activity.compose)
   implementation(libs.kotlinx.coroutines.android)
 
-  // FFmpeg / FFprobe engine (16 KB page aligned, arm64-v8a optimized for Honor 90)
-  implementation(libs.ffmpeg.kit.min.gpl)
+  // FFmpeg / FFprobe engine (16 KB page aligned, arm64-v8a optimized, includes libmp3lame + libx264)
+  implementation(libs.ffmpeg.kit.full.gpl)
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

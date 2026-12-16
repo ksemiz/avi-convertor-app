@@ -4,6 +4,7 @@ import com.example.avitomp4converter.engine.MediaSaver
 import com.example.avitomp4converter.i18n.AppLanguage
 import com.example.avitomp4converter.i18n.AppStrings
 import com.example.avitomp4converter.model.ConversionMode
+import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
 import com.example.avitomp4converter.update.GitHubUpdateChecker
@@ -26,13 +27,32 @@ class MainScreenViewModelTest {
     }
 
     @Test
+    fun toMp3FileName_andOutputDestinations_workForMp3() {
+        assertEquals("concert.mp3", MediaSaver.toMp3FileName("concert.MP4"))
+        assertEquals(
+            "podcast_ep1.mp3",
+            MediaSaver.toOutputFileName("podcast_ep1.mkv", ConversionType.VIDEO_TO_MP3)
+        )
+        assertEquals(
+            "Music/AVI2MP4",
+            OutputDestination.MOVIES.folderFor(ConversionType.VIDEO_TO_MP3)
+        )
+        assertEquals(
+            "Download/AVI2MP4",
+            OutputDestination.DOWNLOADS.folderFor(ConversionType.VIDEO_TO_MP3)
+        )
+    }
+
+    @Test
     fun viewModel_updatesLanguageAndAdvancedSettingsAndResets() = runTest {
         val viewModel = MainScreenViewModel()
+        viewModel.setConversionType(ConversionType.VIDEO_TO_MP3)
         viewModel.setLanguage(AppLanguage.TURKISH)
         viewModel.setMode(ConversionMode.FORCE_H264)
         viewModel.setQualityPreset(QualityPreset.HIGH)
         viewModel.setDestination(OutputDestination.DOWNLOADS)
 
+        assertEquals(ConversionType.VIDEO_TO_MP3, viewModel.uiState.value.conversionType)
         assertEquals(AppLanguage.TURKISH, viewModel.uiState.value.language)
         assertEquals(ConversionMode.FORCE_H264, viewModel.uiState.value.mode)
         assertEquals(QualityPreset.HIGH, viewModel.uiState.value.qualityPreset)
@@ -43,6 +63,7 @@ class MainScreenViewModelTest {
         assertEquals(QualityPreset.BALANCED, viewModel.uiState.value.qualityPreset)
 
         // Reset defaults
+        viewModel.setConversionType(ConversionType.VIDEO_TO_MP4)
         viewModel.setLanguage(AppLanguage.SYSTEM)
         viewModel.setDestination(OutputDestination.MOVIES)
     }
@@ -93,11 +114,13 @@ class MainScreenViewModelTest {
 
     @Test
     fun gitHubUpdateChecker_parsesVersionJsonReleasesAndContents() {
+        val sampleSha = "a".repeat(64)
         val versionJson = """
             {
               "versionCode": 3,
               "versionName": "1.2.0",
               "apkUrl": "https://github.com/ksemiz/avi-convertor-app/raw/main/AVI-to-MP4-Converter-v1.2.0.apk",
+              "sha256": "$sampleSha",
               "notesTr": "Yeni Türkçe dil ve otomatik güncelleme"
             }
         """.trimIndent()
@@ -105,6 +128,12 @@ class MainScreenViewModelTest {
         assertNotNull(parsedVersion)
         assertEquals("1.2.0", parsedVersion?.versionName)
         assertEquals(3, parsedVersion?.versionCode)
+        assertEquals(sampleSha, parsedVersion?.sha256)
+
+        assertTrue(GitHubUpdateChecker.isTrustedGitHubUrl("https://github.com/ksemiz/avi-convertor-app/raw/main/app.apk"))
+        assertTrue(GitHubUpdateChecker.isTrustedGitHubUrl("https://objects.githubusercontent.com/github-production-release-asset/123"))
+        assertFalse(GitHubUpdateChecker.isTrustedGitHubUrl("http://github.com/ksemiz/avi-convertor-app/raw/main/app.apk"))
+        assertFalse(GitHubUpdateChecker.isTrustedGitHubUrl("https://evil.example.com/app.apk"))
 
         val releaseJson = """
             {

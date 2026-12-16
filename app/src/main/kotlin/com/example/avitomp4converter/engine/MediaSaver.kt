@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.example.avitomp4converter.data.AppPreferences
 import com.example.avitomp4converter.i18n.AppStrings
+import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.OutputDestination
 import java.io.File
 import java.io.FileInputStream
@@ -68,31 +69,47 @@ object MediaSaver {
         )
     }
 
-    fun toMp4FileName(sourceName: String): String {
+    fun toMp4FileName(sourceName: String): String = toOutputFileName(sourceName, ConversionType.VIDEO_TO_MP4)
+
+    fun toMp3FileName(sourceName: String): String = toOutputFileName(sourceName, ConversionType.VIDEO_TO_MP3)
+
+    fun toOutputFileName(sourceName: String, type: ConversionType): String {
         val base = sourceName
             .substringBeforeLast('.', missingDelimiterValue = sourceName)
             .trim()
-            .ifEmpty { "converted_video" }
+            .ifEmpty { if (type == ConversionType.VIDEO_TO_MP3) "converted_audio" else "converted_video" }
             .replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        return "$base.mp4"
+        return "$base.${type.outputExtension}"
     }
+
+    fun sourceExtension(sourceName: String): String =
+        sourceName.substringAfterLast('.', missingDelimiterValue = "").lowercase(Locale.ROOT)
 
     fun saveConvertedMp4(
         context: Context,
         tempMp4File: File,
         desiredFileName: String,
         destination: OutputDestination
+    ): SavedMediaResult = saveConvertedFile(context, tempMp4File, desiredFileName, destination, ConversionType.VIDEO_TO_MP4)
+
+    fun saveConvertedFile(
+        context: Context,
+        tempFile: File,
+        desiredFileName: String,
+        destination: OutputDestination,
+        type: ConversionType
     ): SavedMediaResult {
-        val safeName = if (desiredFileName.lowercase(Locale.ROOT).endsWith(".mp4")) {
+        val ext = ".${type.outputExtension}"
+        val safeName = if (desiredFileName.lowercase(Locale.ROOT).endsWith(ext)) {
             desiredFileName
         } else {
-            "$desiredFileName.mp4"
+            "$desiredFileName$ext"
         }
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveViaMediaStoreApi29(context, tempMp4File, safeName, destination)
+            saveViaMediaStoreApi29(context, tempFile, safeName, destination, type)
         } else {
-            saveLegacyApi24To28(context, tempMp4File, safeName, destination)
+            saveLegacyApi24To28(context, tempFile, safeName, destination, type)
         }
     }
 
@@ -100,23 +117,32 @@ object MediaSaver {
         context: Context,
         tempMp4File: File,
         fileName: String,
-        destination: OutputDestination
+        destination: OutputDestination,
+        type: ConversionType
     ): SavedMediaResult {
         val resolver = context.contentResolver
+        val isAudio = type == ConversionType.VIDEO_TO_MP3
+        val ext = ".${type.outputExtension}"
         val relativePath = when (destination) {
-            OutputDestination.MOVIES -> "${Environment.DIRECTORY_MOVIES}/AVI2MP4"
+            OutputDestination.MOVIES ->
+                if (isAudio) "${Environment.DIRECTORY_MUSIC}/AVI2MP4" else "${Environment.DIRECTORY_MOVIES}/AVI2MP4"
             OutputDestination.DOWNLOADS -> "${Environment.DIRECTORY_DOWNLOADS}/AVI2MP4"
         }
         val collectionUri: Uri = when (destination) {
-            OutputDestination.MOVIES -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            OutputDestination.MOVIES ->
+                if (isAudio) {
+                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                } else {
+                    MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                }
             OutputDestination.DOWNLOADS -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         }
 
-        val uniqueName = "${fileName.removeSuffix(".mp4")}_${System.currentTimeMillis() % 100000}.mp4"
+        val uniqueName = "${fileName.removeSuffix(ext)}_${System.currentTimeMillis() % 100000}$ext"
 
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueName)
-            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.MediaColumns.MIME_TYPE, type.outputMimeType)
             put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -152,10 +178,13 @@ object MediaSaver {
         context: Context,
         tempMp4File: File,
         fileName: String,
-        destination: OutputDestination
+        destination: OutputDestination,
+        type: ConversionType
     ): SavedMediaResult {
+        val isAudio = type == ConversionType.VIDEO_TO_MP3
+        val ext = ".${type.outputExtension}"
         val rootDirType = when (destination) {
-            OutputDestination.MOVIES -> Environment.DIRECTORY_MOVIES
+            OutputDestination.MOVIES -> if (isAudio) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES
             OutputDestination.DOWNLOADS -> Environment.DIRECTORY_DOWNLOADS
         }
         val publicBase = Environment.getExternalStoragePublicDirectory(rootDirType)
@@ -167,11 +196,11 @@ object MediaSaver {
             File(context.getExternalFilesDir(rootDirType), "AVI2MP4").apply { mkdirs() }
         }
 
-        val baseName = fileName.removeSuffix(".mp4")
+        val baseName = fileName.removeSuffix(ext)
         var outFile = File(finalFolder, fileName)
         var suffix = 1
         while (outFile.exists()) {
-            outFile = File(finalFolder, "${baseName}_$suffix.mp4")
+            outFile = File(finalFolder, "${baseName}_$suffix$ext")
             suffix++
         }
 
@@ -184,7 +213,7 @@ object MediaSaver {
         MediaScannerConnection.scanFile(
             context,
             arrayOf(outFile.absolutePath),
-            arrayOf("video/mp4"),
+            arrayOf(type.outputMimeType),
             null
         )
 
@@ -196,34 +225,41 @@ object MediaSaver {
 
         return SavedMediaResult(
             uri = contentUri,
-            pathLabel = "${destination.folderDisplay}/${outFile.name}",
+            pathLabel = "${destination.folderFor(type)}/${outFile.name}",
             sizeBytes = outFile.length()
         )
     }
 
-    fun playVideo(context: Context, uri: Uri) {
+    fun playVideo(context: Context, uri: Uri) = playMedia(context, uri, ConversionType.VIDEO_TO_MP4)
+
+    fun playMedia(context: Context, uri: Uri, type: ConversionType) {
         val strings = AppStrings.forLanguage(AppPreferences.load(context).language)
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "video/mp4")
+            setDataAndType(uri, type.outputMimeType)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching {
             context.startActivity(intent)
         }.onFailure {
-            Toast.makeText(context, strings.noVideoPlayerToast, Toast.LENGTH_SHORT).show()
+            val msg = if (type == ConversionType.VIDEO_TO_MP3) strings.noAudioPlayerToast else strings.noVideoPlayerToast
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun shareVideo(context: Context, uri: Uri, title: String) {
+    fun shareVideo(context: Context, uri: Uri, title: String) =
+        shareMedia(context, uri, title, ConversionType.VIDEO_TO_MP4)
+
+    fun shareMedia(context: Context, uri: Uri, title: String, type: ConversionType) {
         val strings = AppStrings.forLanguage(AppPreferences.load(context).language)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "video/mp4"
+            this.type = type.outputMimeType
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TITLE, title)
             clipData = ClipData.newRawUri(title, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(shareIntent, strings.shareChooserTitle).apply {
+        val chooserTitle = if (type == ConversionType.VIDEO_TO_MP3) strings.shareMp3ChooserTitle else strings.shareChooserTitle
+        val chooser = Intent.createChooser(shareIntent, chooserTitle).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching {

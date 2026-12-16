@@ -1,17 +1,24 @@
-# AVI to MP4 Converter (Android 7.0+ & Honor 90)
+# AVI to MP4 & MP4 to MP3 Converter (Android 7.0+ & Honor 90)
 
-Native Kotlin + Jetpack Compose Android application that converts single or batch `.avi` videos to universal `.mp4` files with background service support.
+Native Kotlin + Jetpack Compose Android application that converts single or batch `.avi` videos to universal `.mp4` files and extracts audio from `.mp4` (and other video formats) into high-quality `.mp3` files with background service support.
 
 ## Key Features
 
+- **MP4 to MP3 Audio Extraction (`MP4 → MP3`)**:
+  - Built-in **FFmpegKit `full-gpl`** with `libmp3lame` support.
+  - Lossless instant stream copy when the video already contains an MP3 audio track; otherwise encodes to MP3 at **320 kbps** (High), **192 kbps** (Balanced), or **128 kbps** (Compact).
+  - Automatically detects shared `.mp4` / `.mkv` / `.mov` / `.webm` vs `.avi` files when shared into the app, and saves MP3 files directly to **Music/AVI2MP4** (or **Download/AVI2MP4**).
 - **Turkish & English Localization (`TR` / `EN`)**:
   - Automatic system language detection (`Türkçe` / `English`) plus instant one-tap in-app language switching across UI and notifications.
 - **Clean Main Menu & Simplified Settings**:
   - Dedicated **Main Menu (`Ana Menü` / `Convert`)** and **Settings (`Ayarlar`)** navigation.
-  - Simple everyday settings (**Language**, **Save Folder**, **Automatic Updates**) up front, with codec & CRF controls tucked inside an optional expandable **Advanced Settings (`Gelişmiş Ayarlar`)** section.
+  - Simple everyday settings (**Language**, **Save Folder**, **Automatic Updates**) up front, with codec & quality controls tucked inside an optional expandable **Advanced Settings (`Gelişmiş Ayarlar`)** section.
 - **GitHub Auto-Update & Push Notification**:
-  - Checks `ksemiz/avi-convertor-app` (`version.json`, GitHub Releases, and repo `.apk` files) on startup and periodically in the background.
-  - Sends a high-priority notification whenever a new version is pushed to GitHub, automatically downloads the new APK with progress updates, and triggers `PackageInstaller` self-installation.
+  - Checks `ksemiz/avi-convertor-app` (`version.json`, GitHub Releases, and repo `.apk` files) on startup and every 2 hours in the background via HTTPS-only trusted GitHub hosts.
+  - Sends a high-priority notification with localized release notes whenever a new version is pushed to GitHub, verifies the downloaded APK's **SHA-256** checksum and package signature, and launches Android's standard user-confirmed update flow.
+- **Digital Release Signing & Security Hardening**:
+  - Signed with a **4096-bit RSA** release certificate using **APK Signature Scheme v3 key rotation** (`SigningCertificateLineage`) from the v1.1.0 signing key so existing users on Android 9+ update in-place seamlessly.
+  - Enforces HTTPS-only traffic (`network_security_config.xml`), disables backup (`allowBackup="false"`), and avoids silent-install permissions/flags to minimize Play Protect false-positive warnings.
 - **Android Compatibility**: `minSdk = 24` (Android 7.0+, well above Android 5.5) and `targetSdk = 35` with 16 KB page-size alignment and `arm64-v8a` native libraries for **Honor 90** (MagicOS / Snapdragon 7 Gen 1).
 - **Smart Mode (Default)**:
   - Inspects streams via `FFprobeKit`.

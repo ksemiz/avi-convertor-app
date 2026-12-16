@@ -14,15 +14,42 @@ enum class ConversionMode(val title: String, val subtitle: String) {
     )
 }
 
-enum class QualityPreset(val label: String, val crf: Int, val audioBitrate: String, val detail: String) {
-    HIGH(label = "High", crf = 19, audioBitrate = "192k", detail = "Best visual clarity"),
-    BALANCED(label = "Balanced", crf = 23, audioBitrate = "160k", detail = "Recommended size & quality"),
-    COMPACT(label = "Compact", crf = 28, audioBitrate = "128k", detail = "Smaller MP4 file size")
+/** What the user wants to produce from the selected files. */
+enum class ConversionType(
+    val outputExtension: String,
+    val outputMimeType: String
+) {
+    /** AVI (or any video) -> universal H.264/AAC MP4 */
+    VIDEO_TO_MP4(outputExtension = "mp4", outputMimeType = "video/mp4"),
+
+    /** MP4 (or any video/audio) -> MP3 audio track */
+    VIDEO_TO_MP3(outputExtension = "mp3", outputMimeType = "audio/mpeg")
 }
 
-enum class OutputDestination(val label: String, val folderDisplay: String) {
-    MOVIES(label = "Movies (Gallery)", folderDisplay = "Movies/AVI2MP4"),
-    DOWNLOADS(label = "Downloads", folderDisplay = "Download/AVI2MP4")
+enum class QualityPreset(
+    val label: String,
+    val crf: Int,
+    val audioBitrate: String,
+    val mp3Bitrate: String,
+    val detail: String
+) {
+    HIGH(label = "High", crf = 19, audioBitrate = "192k", mp3Bitrate = "320k", detail = "Best visual clarity"),
+    BALANCED(label = "Balanced", crf = 23, audioBitrate = "160k", mp3Bitrate = "192k", detail = "Recommended size & quality"),
+    COMPACT(label = "Compact", crf = 28, audioBitrate = "128k", mp3Bitrate = "128k", detail = "Smaller MP4 file size")
+}
+
+enum class OutputDestination(
+    val label: String,
+    val folderDisplay: String,
+    val audioFolderDisplay: String
+) {
+    MOVIES(label = "Movies (Gallery)", folderDisplay = "Movies/AVI2MP4", audioFolderDisplay = "Music/AVI2MP4"),
+    DOWNLOADS(label = "Downloads", folderDisplay = "Download/AVI2MP4", audioFolderDisplay = "Download/AVI2MP4");
+
+    fun folderFor(type: ConversionType): String = when (type) {
+        ConversionType.VIDEO_TO_MP4 -> folderDisplay
+        ConversionType.VIDEO_TO_MP3 -> audioFolderDisplay
+    }
 }
 
 enum class ItemStatus {
@@ -37,6 +64,7 @@ enum class ItemStatus {
 
 data class ConversionItem(
     val id: String,
+    val type: ConversionType = ConversionType.VIDEO_TO_MP4,
     val sourceUri: Uri,
     val displayName: String,
     val outputFileName: String,
@@ -59,6 +87,7 @@ data class QueueState(
     val items: List<ConversionItem> = emptyList(),
     val isRunning: Boolean = false,
     val language: AppLanguage = AppLanguage.SYSTEM,
+    val conversionType: ConversionType = ConversionType.VIDEO_TO_MP4,
     val mode: ConversionMode = ConversionMode.SMART,
     val qualityPreset: QualityPreset = QualityPreset.BALANCED,
     val destination: OutputDestination = OutputDestination.MOVIES,
@@ -70,6 +99,14 @@ data class QueueState(
 
     val completedCount: Int
         get() = items.count { it.status == ItemStatus.COMPLETED }
+
+    /** Folder(s) the completed files were written to, e.g. "Movies/AVI2MP4" or "Movies/AVI2MP4 • Music/AVI2MP4". */
+    val completedFoldersLabel: String
+        get() {
+            val types = items.filter { it.status == ItemStatus.COMPLETED }.map { it.type }.distinct()
+            if (types.isEmpty()) return destination.folderDisplay
+            return types.map { destination.folderFor(it) }.distinct().joinToString(" • ")
+        }
 
     val activeItem: ConversionItem?
         get() = items.firstOrNull {

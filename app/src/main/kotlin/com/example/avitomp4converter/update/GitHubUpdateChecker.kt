@@ -3,7 +3,9 @@ package com.example.avitomp4converter.update
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.util.Locale
 
 object GitHubUpdateChecker {
 
@@ -58,8 +60,12 @@ object GitHubUpdateChecker {
         val versionCode = (obj["versionCode"] as? Number)?.toInt()
         val apkUrl = (obj["apkUrl"] as? String)
             ?.trim()
-            ?.takeIf { it.startsWith("https://") }
+            ?.takeIf { isTrustedGitHubUrl(it) }
             ?: "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/raw/main/AVI-to-MP4-Converter-v$versionName.apk"
+        val sha256 = (obj["sha256"] as? String)
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            ?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
         val notesEn = (obj["notesEn"] as? String)?.takeIf { it.isNotBlank() }
         val notesTr = (obj["notesTr"] as? String)?.takeIf { it.isNotBlank() }
 
@@ -67,6 +73,7 @@ object GitHubUpdateChecker {
             versionName = versionName,
             versionCode = versionCode,
             apkDownloadUrl = apkUrl,
+            sha256 = sha256,
             notesEn = notesEn,
             notesTr = notesTr
         )
@@ -144,8 +151,29 @@ object GitHubUpdateChecker {
         return VersionComparator.pickNewest(candidates)
     }
 
+    private val trustedGitHubHosts = setOf(
+        "github.com",
+        "raw.githubusercontent.com",
+        "api.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "codeload.github.com"
+    )
+
+    internal fun isTrustedGitHubUrl(urlString: String): Boolean {
+        return runCatching {
+            val uri = URI(urlString.trim())
+            val schemeOk = uri.scheme.equals("https", ignoreCase = true)
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return@runCatching false
+            schemeOk && host in trustedGitHubHosts
+        }.getOrDefault(false)
+    }
+
     fun openConnectionWithRedirects(urlString: String, isGitHubApi: Boolean): HttpURLConnection {
         var currentUrl = urlString
+        if (!isTrustedGitHubUrl(currentUrl)) {
+            throw SecurityException("Untrusted update URL host: $currentUrl")
+        }
         var redirects = 0
         while (redirects < 6) {
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
@@ -167,7 +195,11 @@ object GitHubUpdateChecker {
                 if (location.isNullOrBlank()) {
                     throw IllegalStateException("Redirect missing Location header (HTTP $code)")
                 }
-                currentUrl = URL(URL(currentUrl), location).toString()
+                val nextUrl = URL(URL(currentUrl), location).toString()
+                if (!isTrustedGitHubUrl(nextUrl)) {
+                    throw SecurityException("Untrusted redirect URL host: $nextUrl")
+                }
+                currentUrl = nextUrl
                 redirects++
                 continue
             }

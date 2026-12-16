@@ -30,6 +30,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.Locale
 
 object GitHubUpdateManager {
 
@@ -379,6 +381,7 @@ object GitHubUpdateManager {
             var downloaded = 0L
             var lastNotifTime = 0L
 
+            val digest = MessageDigest.getInstance("SHA-256")
             conn.inputStream.use { input ->
                 FileOutputStream(partApk).use { output ->
                     val buffer = ByteArray(128 * 1024)
@@ -386,6 +389,7 @@ object GitHubUpdateManager {
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
                         downloaded += read
 
                         val progress = if (totalBytes > 0L) {
@@ -408,6 +412,17 @@ object GitHubUpdateManager {
                         }
                     }
                     output.fd.sync()
+                }
+            }
+
+            val expectedSha256 = remote.sha256
+            if (expectedSha256 != null) {
+                val actualSha256 = digest.digest().joinToString("") { b ->
+                    String.format(Locale.ROOT, "%02x", b)
+                }
+                if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                    partApk.delete()
+                    throw IllegalStateException("APK SHA-256 verification failed")
                 }
             }
 
@@ -477,9 +492,6 @@ object GitHubUpdateManager {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(context.packageName)
                 setSize(apkFile.length())
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     setRequestUpdateOwnership(true)
                 }
@@ -604,11 +616,18 @@ object GitHubUpdateManager {
         } else {
             strings.notifUpdateTapToInstallBody
         }
+        val notes = if (strings.isTurkish) {
+            remote.notesTr ?: remote.notesEn
+        } else {
+            remote.notesEn ?: remote.notesTr
+        }
+        val expandedText = if (!notes.isNullOrBlank()) "$body\n$notes" else body
 
         val builder = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(strings.notifUpdateAvailableTitle(remote.versionName))
             .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(!autoDownloading)
             .setContentIntent(openPending)

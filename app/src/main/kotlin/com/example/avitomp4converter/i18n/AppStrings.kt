@@ -2,6 +2,7 @@ package com.example.avitomp4converter.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.avitomp4converter.model.ConversionMode
+import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.ItemStatus
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
@@ -137,12 +138,28 @@ interface AppText {
     val noVideoPlayerToast: String
     val shareChooserTitle: String
     val shareErrorToast: String
+
+    // MP4 -> MP3
+    val conversionTypeTitle: String
+    fun conversionTypeLabel(type: ConversionType): String
+    fun conversionTypeDetail(type: ConversionType): String
+    val heroTitleMp3: String
+    val heroSubtitleMp3: String
+    val chooseMp3SourceFiles: String
+    val addVideoShort: String
+    val playMp3: String
+    val badgeMp3Copy: String
+    fun badgeMp3Encode(preset: QualityPreset): String
+    fun mp3QualityDetail(preset: QualityPreset): String
+    val errorNoAudioTrack: String
+    val noAudioPlayerToast: String
+    val shareMp3ChooserTitle: String
 }
 
 object EnglishStrings : AppText {
     override val isTurkish = false
     override val appTitle = "AVI to MP4 Converter"
-    override val appSubtitle = "Fast & Lossless Video Converter"
+    override val appSubtitle = "AVI → MP4 • MP4 → MP3 Converter"
     override val navHome = "Convert"
     override val navSettings = "Settings"
     override val addAviShort = "Add AVI"
@@ -158,8 +175,8 @@ object EnglishStrings : AppText {
     override val removeQueueItem = "Remove from queue"
     override val dismiss = "Dismiss"
 
-    override val stepAnalyzing = "Inspecting AVI streams…"
-    override val stepSaving = "Saving MP4 to storage…"
+    override val stepAnalyzing = "Inspecting media streams…"
+    override val stepSaving = "Saving file to storage…"
     override val stepConverting: (String) -> String = { name -> "Converting → $name" }
     override val savedLabel: (String, String) -> String = { path, size -> "Saved: $path ($size)" }
     override val playMp4 = "Play MP4"
@@ -205,7 +222,7 @@ object EnglishStrings : AppText {
     }
 
     override fun destinationLabel(destination: OutputDestination): String = when (destination) {
-        OutputDestination.MOVIES -> "Gallery (Movies)"
+        OutputDestination.MOVIES -> "Gallery & Music"
         OutputDestination.DOWNLOADS -> "Downloads"
     }
 
@@ -218,7 +235,7 @@ object EnglishStrings : AppText {
     }
     override val bannerCancelled = "Conversion cancelled"
     override val bannerAllSaved: (Int, String) -> String = { count, folder ->
-        "All $count MP4 video${if (count > 1) "s" else ""} saved to $folder"
+        "All $count file${if (count > 1) "s" else ""} saved to $folder"
     }
     override val bannerMixedResult: (Int, Int) -> String = { done, failed ->
         "Completed $done, failed $failed"
@@ -230,14 +247,14 @@ object EnglishStrings : AppText {
     override val notifConvertingTitle: (Int, Int, String) -> String = { cur, total, name ->
         "Converting $cur of $total • $name"
     }
-    override val notifPreparingTitle = "Preparing AVI to MP4 conversion…"
+    override val notifPreparingTitle = "Preparing conversion…"
     override val notifCancelAction = "Cancel"
-    override val notifCompleteTitle = "AVI to MP4 conversion complete"
+    override val notifCompleteTitle = "Conversion complete"
     override val notifFinishedMixedTitle: (Int, Int) -> String = { done, failed ->
         "Conversion finished ($done done, $failed failed)"
     }
     override val notifSavedBody: (Int, String) -> String = { count, folder ->
-        "Saved $count MP4 file${if (count > 1) "s" else ""} to $folder"
+        "Saved $count file${if (count > 1) "s" else ""} to $folder"
     }
     override val notifInspectBody = "Tap to inspect conversion details"
 
@@ -246,7 +263,7 @@ object EnglishStrings : AppText {
     override val languageSectionTitle = "App Language"
     override val languageSystem = "System"
     override val saveLocationTitle = "Save Folder"
-    override val saveLocationSubtitle = "Where converted MP4 videos are saved"
+    override val saveLocationSubtitle = "Where converted MP4 videos (Movies) and MP3 files (Music) are saved"
 
     override val autoUpdateTitle = "Automatic Updates"
     override val autoUpdateSubtitle = "Notify when a new version is pushed to GitHub and update the app automatically"
@@ -280,18 +297,40 @@ object EnglishStrings : AppText {
     override val showAdvanced = "Show"
     override val hideAdvanced = "Hide"
     override val conversionModeTitle = "Conversion Engine Mode"
-    override val qualityPresetTitle = "H.264 Video Quality"
+    override val qualityPresetTitle = "Quality (H.264 video & MP3 audio)"
     override val resetDefaultsButton = "Reset to Recommended Defaults"
 
     override val noVideoPlayerToast = "No video player app found to open MP4."
     override val shareChooserTitle = "Share MP4 video"
     override val shareErrorToast = "Unable to open Share menu."
+
+    override val conversionTypeTitle = "What do you want to convert?"
+    override fun conversionTypeLabel(type: ConversionType): String = when (type) {
+        ConversionType.VIDEO_TO_MP4 -> "AVI → MP4"
+        ConversionType.VIDEO_TO_MP3 -> "MP4 → MP3"
+    }
+    override fun conversionTypeDetail(type: ConversionType): String = when (type) {
+        ConversionType.VIDEO_TO_MP4 -> "Convert AVI videos into universal MP4 videos"
+        ConversionType.VIDEO_TO_MP3 -> "Extract the sound of MP4 (or any) videos as MP3 music"
+    }
+    override val heroTitleMp3 = "Convert MP4 Videos to MP3"
+    override val heroSubtitleMp3 = "Select one or more videos (MP4, MKV, MOV, AVI, 3GP…). The audio track is saved as an MP3 file to your Music folder."
+    override val chooseMp3SourceFiles = "Choose MP4 Videos"
+    override val addVideoShort = "Add MP4"
+    override val playMp3 = "Play MP3"
+    override val badgeMp3Copy = "Lossless MP3 Copy"
+    override fun badgeMp3Encode(preset: QualityPreset) = "MP3 ${preset.mp3Bitrate.removeSuffix("k")} kbps"
+    override fun mp3QualityDetail(preset: QualityPreset): String =
+        "MP3 audio: ${preset.mp3Bitrate.removeSuffix("k")} kbps"
+    override val errorNoAudioTrack = "This video has no audio track, so no MP3 can be created."
+    override val noAudioPlayerToast = "No music player app found to open MP3."
+    override val shareMp3ChooserTitle = "Share MP3 audio"
 }
 
 object TurkishStrings : AppText {
     override val isTurkish = true
     override val appTitle = "AVI MP4 Dönüştürücü"
-    override val appSubtitle = "Hızlı ve Kayıpsız Video Dönüştürücü"
+    override val appSubtitle = "AVI → MP4 • MP4 → MP3 Dönüştürücü"
     override val navHome = "Ana Menü"
     override val navSettings = "Ayarlar"
     override val addAviShort = "AVI Ekle"
@@ -307,8 +346,8 @@ object TurkishStrings : AppText {
     override val removeQueueItem = "Listeden kaldır"
     override val dismiss = "Kapat"
 
-    override val stepAnalyzing = "AVI akışları inceleniyor…"
-    override val stepSaving = "MP4 cihaza kaydediliyor…"
+    override val stepAnalyzing = "Medya akışları inceleniyor…"
+    override val stepSaving = "Dosya cihaza kaydediliyor…"
     override val stepConverting: (String) -> String = { name -> "Dönüştürülüyor → $name" }
     override val savedLabel: (String, String) -> String = { path, size -> "Kaydedildi: $path ($size)" }
     override val playMp4 = "MP4 Oynat"
@@ -354,7 +393,7 @@ object TurkishStrings : AppText {
     }
 
     override fun destinationLabel(destination: OutputDestination): String = when (destination) {
-        OutputDestination.MOVIES -> "Galeri (Filmler)"
+        OutputDestination.MOVIES -> "Galeri ve Müzik"
         OutputDestination.DOWNLOADS -> "İndirilenler"
     }
 
@@ -367,7 +406,7 @@ object TurkishStrings : AppText {
     }
     override val bannerCancelled = "Dönüştürme iptal edildi"
     override val bannerAllSaved: (Int, String) -> String = { count, folder ->
-        "$count MP4 video $folder klasörüne kaydedildi"
+        "$count dosya $folder klasörüne kaydedildi"
     }
     override val bannerMixedResult: (Int, Int) -> String = { done, failed ->
         "$done tamamlandı, $failed başarısız oldu"
@@ -379,14 +418,14 @@ object TurkishStrings : AppText {
     override val notifConvertingTitle: (Int, Int, String) -> String = { cur, total, name ->
         "Dönüştürülüyor ($cur/$total) • $name"
     }
-    override val notifPreparingTitle = "AVI - MP4 dönüştürme hazırlanıyor…"
+    override val notifPreparingTitle = "Dönüştürme hazırlanıyor…"
     override val notifCancelAction = "İptal"
-    override val notifCompleteTitle = "AVI - MP4 dönüştürme tamamlandı"
+    override val notifCompleteTitle = "Dönüştürme tamamlandı"
     override val notifFinishedMixedTitle: (Int, Int) -> String = { done, failed ->
         "İşlem bitti ($done tamamlandı, $failed hatalı)"
     }
     override val notifSavedBody: (Int, String) -> String = { count, folder ->
-        "$count MP4 dosyası $folder klasörüne kaydedildi"
+        "$count dosya $folder klasörüne kaydedildi"
     }
     override val notifInspectBody = "Detayları görmek için dokunun"
 
@@ -395,7 +434,7 @@ object TurkishStrings : AppText {
     override val languageSectionTitle = "Uygulama Dili"
     override val languageSystem = "Sistem"
     override val saveLocationTitle = "Kayıt Klasörü"
-    override val saveLocationSubtitle = "Dönüştürülen MP4 videoların kaydedileceği yer"
+    override val saveLocationSubtitle = "MP4 videoların (Filmler) ve MP3 dosyalarının (Müzik) kaydedileceği yer"
 
     override val autoUpdateTitle = "Otomatik Güncelleme"
     override val autoUpdateSubtitle = "GitHub'a yeni sürüm yüklendiğinde bildirim gönderir ve uygulamayı otomatik günceller"
@@ -429,12 +468,34 @@ object TurkishStrings : AppText {
     override val showAdvanced = "Göster"
     override val hideAdvanced = "Gizle"
     override val conversionModeTitle = "Dönüştürme Motoru Modu"
-    override val qualityPresetTitle = "H.264 Video Kalitesi"
+    override val qualityPresetTitle = "Kalite (H.264 video ve MP3 ses)"
     override val resetDefaultsButton = "Önerilen Varsayılanlara Sıfırla"
 
     override val noVideoPlayerToast = "MP4 açmak için video oynatıcı bulunamadı."
     override val shareChooserTitle = "MP4 videoyu paylaş"
     override val shareErrorToast = "Paylaşım menüsü açılamadı."
+
+    override val conversionTypeTitle = "Ne dönüştürmek istiyorsunuz?"
+    override fun conversionTypeLabel(type: ConversionType): String = when (type) {
+        ConversionType.VIDEO_TO_MP4 -> "AVI → MP4"
+        ConversionType.VIDEO_TO_MP3 -> "MP4 → MP3"
+    }
+    override fun conversionTypeDetail(type: ConversionType): String = when (type) {
+        ConversionType.VIDEO_TO_MP4 -> "AVI videoları her cihazda açılan MP4 videoya çevirir"
+        ConversionType.VIDEO_TO_MP3 -> "MP4 (veya herhangi bir) videonun sesini MP3 müzik olarak kaydeder"
+    }
+    override val heroTitleMp3 = "MP4 Videoları MP3'e Dönüştür"
+    override val heroSubtitleMp3 = "Bir veya birden fazla video seçin (MP4, MKV, MOV, AVI, 3GP…). Videonun sesi MP3 dosyası olarak Müzik klasörüne kaydedilir."
+    override val chooseMp3SourceFiles = "MP4 Videolarını Seç"
+    override val addVideoShort = "MP4 Ekle"
+    override val playMp3 = "MP3 Çal"
+    override val badgeMp3Copy = "Kayıpsız MP3 Kopya"
+    override fun badgeMp3Encode(preset: QualityPreset) = "MP3 ${preset.mp3Bitrate.removeSuffix("k")} kbps"
+    override fun mp3QualityDetail(preset: QualityPreset): String =
+        "MP3 ses kalitesi: ${preset.mp3Bitrate.removeSuffix("k")} kbps"
+    override val errorNoAudioTrack = "Bu videoda ses yok, bu yüzden MP3 oluşturulamaz."
+    override val noAudioPlayerToast = "MP3 açmak için müzik çalar bulunamadı."
+    override val shareMp3ChooserTitle = "MP3 sesi paylaş"
 }
 
 object AppStrings {

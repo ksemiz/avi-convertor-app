@@ -10,6 +10,7 @@ import com.example.avitomp4converter.i18n.AppStrings
 import com.example.avitomp4converter.i18n.AppText
 import com.example.avitomp4converter.model.ConversionItem
 import com.example.avitomp4converter.model.ConversionMode
+import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.ItemStatus
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
@@ -51,6 +52,7 @@ object ConversionQueueManager {
         _state.update { current ->
             current.copy(
                 language = saved.language,
+                conversionType = saved.conversionType,
                 mode = saved.mode,
                 qualityPreset = saved.qualityPreset,
                 destination = saved.destination,
@@ -62,24 +64,29 @@ object ConversionQueueManager {
 
     private fun currentStrings(): AppText = AppStrings.forLanguage(_state.value.language)
 
-    fun addUris(context: Context, uris: List<Uri>) {
+    fun addUris(
+        context: Context,
+        uris: List<Uri>,
+        type: ConversionType? = null,
+        autoDetectFromShare: Boolean = false
+    ) {
         if (uris.isEmpty()) return
         val appContext = context.applicationContext
         initialize(appContext)
+        val fallbackType = type ?: _state.value.conversionType
 
         scope.launch {
-            val existingUris = _state.value.items
+            val existingKeys = _state.value.items
                 .filter {
                     it.status == ItemStatus.QUEUED ||
                         it.status == ItemStatus.CONVERTING ||
                         it.status == ItemStatus.ANALYZING
                 }
-                .map { it.sourceUri }
+                .map { it.sourceUri to it.type }
                 .toSet()
 
             val newItems = mutableListOf<ConversionItem>()
             for (uri in uris) {
-                if (uri in existingUris) continue
                 runCatching {
                     appContext.contentResolver.takePersistableUriPermission(
                         uri,
@@ -87,11 +94,18 @@ object ConversionQueueManager {
                     )
                 }
                 val meta = MediaSaver.querySourceMetadata(appContext, uri)
+                val targetType = if (autoDetectFromShare && type == null) {
+                    detectConversionTypeFromExtension(meta.displayName, fallbackType)
+                } else {
+                    fallbackType
+                }
+                if ((uri to targetType) in existingKeys) continue
                 newItems += ConversionItem(
                     id = UUID.randomUUID().toString().take(10),
+                    type = targetType,
                     sourceUri = uri,
                     displayName = meta.displayName,
-                    outputFileName = MediaSaver.toMp4FileName(meta.displayName),
+                    outputFileName = MediaSaver.toOutputFileName(meta.displayName, targetType),
                     sourceSizeBytes = meta.sizeBytes
                 )
             }
@@ -111,6 +125,11 @@ object ConversionQueueManager {
     fun setLanguage(language: AppLanguage, context: Context? = null) {
         context?.let { AppPreferences.saveLanguage(it, language) }
         _state.update { it.copy(language = language, statusBanner = null) }
+    }
+
+    fun setConversionType(type: ConversionType, context: Context? = null) {
+        context?.let { AppPreferences.saveConversionType(it, type) }
+        _state.update { it.copy(conversionType = type) }
     }
 
     fun setMode(mode: ConversionMode, context: Context? = null) {
@@ -228,7 +247,7 @@ object ConversionQueueManager {
                 val summary = when {
                     cancelRequested -> strings.bannerCancelled
                     failCount == 0 && doneCount > 0 ->
-                        strings.bannerAllSaved(doneCount, snap.destination.folderDisplay)
+                        strings.bannerAllSaved(doneCount, snap.completedFoldersLabel)
                     doneCount > 0 && failCount > 0 ->
                         strings.bannerMixedResult(doneCount, failCount)
                     failCount > 0 ->
@@ -298,12 +317,13 @@ object ConversionQueueManager {
                     context = appContext,
                     sourceUri = nextItem.sourceUri,
                     itemId = nextItem.id,
-                    isCancelled = { cancelRequested }
+                    isCancelled = { cancelRequested },
+                    sourceExtension = MediaSaver.sourceExtension(nextItem.displayName)
                 )
 
                 val probe = engine.probeFile(stagedInput)
                 val stagingDir = File(appContext.cacheDir, "avi_staging").apply { mkdirs() }
-                stagedOutput = File(stagingDir, "out_${nextItem.id}.mp4")
+                stagedOutput = File(stagingDir, "out_${nextItem.id}.${nextItem.type.outputExtension}")
 
                 updateItem(nextItem.id) {
                     it.copy(
@@ -316,25 +336,40 @@ object ConversionQueueManager {
                     )
                 }
 
-                engine.convertStagedAviToMp4(
-                    stagedInput = stagedInput,
-                    stagedOutput = stagedOutput,
-                    probe = probe,
-                    mode = mode,
-                    preset = preset,
-                    strings = strings,
-                    onStrategyChosen = { badge ->
-                        updateItem(nextItem.id) { it.copy(strategyBadge = badge) }
-                    },
-                    onProgress = { progress, speed ->
-                        updateItem(nextItem.id) {
-                            it.copy(
-                                progress = progress,
-                                speedText = speed
-                            )
-                        }
+                val onStrategy: (String) -> Unit = { badge ->
+                    updateItem(nextItem.id) { it.copy(strategyBadge = badge) }
+                }
+                val onProgressUpdate: (Float, String?) -> Unit = { progress, speed ->
+                    updateItem(nextItem.id) {
+                        it.copy(
+                            progress = progress,
+                            speedText = speed
+                        )
                     }
-                )
+                }
+
+                when (nextItem.type) {
+                    ConversionType.VIDEO_TO_MP4 -> engine.convertStagedAviToMp4(
+                        stagedInput = stagedInput,
+                        stagedOutput = stagedOutput,
+                        probe = probe,
+                        mode = mode,
+                        preset = preset,
+                        strings = strings,
+                        onStrategyChosen = onStrategy,
+                        onProgress = onProgressUpdate
+                    )
+
+                    ConversionType.VIDEO_TO_MP3 -> engine.convertStagedToMp3(
+                        stagedInput = stagedInput,
+                        stagedOutput = stagedOutput,
+                        probe = probe,
+                        preset = preset,
+                        strings = strings,
+                        onStrategyChosen = onStrategy,
+                        onProgress = onProgressUpdate
+                    )
+                }
 
                 if (cancelRequested) {
                     throw CancellationException("Cancelled before saving")
@@ -344,11 +379,12 @@ object ConversionQueueManager {
                     it.copy(status = ItemStatus.SAVING, progress = 0.98f, speedText = null)
                 }
 
-                val saved = MediaSaver.saveConvertedMp4(
+                val saved = MediaSaver.saveConvertedFile(
                     context = appContext,
-                    tempMp4File = stagedOutput,
+                    tempFile = stagedOutput,
                     desiredFileName = nextItem.outputFileName,
-                    destination = destination
+                    destination = destination,
+                    type = nextItem.type
                 )
 
                 updateItem(nextItem.id) {
@@ -382,6 +418,17 @@ object ConversionQueueManager {
                 runCatching { stagedInput?.delete() }
                 runCatching { stagedOutput?.delete() }
             }
+        }
+    }
+
+    private fun detectConversionTypeFromExtension(
+        displayName: String,
+        fallback: ConversionType
+    ): ConversionType {
+        return when (MediaSaver.sourceExtension(displayName)) {
+            "avi" -> ConversionType.VIDEO_TO_MP4
+            "mp4", "m4v", "mkv", "mov", "webm" -> ConversionType.VIDEO_TO_MP3
+            else -> fallback
         }
     }
 

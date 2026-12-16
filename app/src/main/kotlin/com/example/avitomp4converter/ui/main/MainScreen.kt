@@ -74,6 +74,7 @@ import com.example.avitomp4converter.i18n.AppStrings
 import com.example.avitomp4converter.i18n.LocalAppStrings
 import com.example.avitomp4converter.model.ConversionItem
 import com.example.avitomp4converter.model.ConversionMode
+import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.ItemStatus
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
@@ -139,15 +140,23 @@ fun MainScreen(
     }
 
     fun launchFilePicker() {
-        pickVideosLauncher.launch(
-            arrayOf(
+        val mimeTypes = when (state.conversionType) {
+            ConversionType.VIDEO_TO_MP4 -> arrayOf(
                 "video/x-msvideo",
                 "video/avi",
                 "video/msvideo",
                 "video/*",
                 "application/octet-stream"
             )
-        )
+
+            ConversionType.VIDEO_TO_MP3 -> arrayOf(
+                "video/mp4",
+                "video/*",
+                "audio/*",
+                "application/octet-stream"
+            )
+        }
+        pickVideosLauncher.launch(mimeTypes)
     }
 
     MainScreenContent(
@@ -158,6 +167,7 @@ fun MainScreen(
         onStartClick = ::triggerStartConversion,
         onCancelClick = viewModel::cancelConversion,
         onLanguageChange = { lang -> viewModel.setLanguage(lang, context) },
+        onConversionTypeChange = { type -> viewModel.setConversionType(type, context) },
         onModeChange = { mode -> viewModel.setMode(mode, context) },
         onPresetChange = { preset -> viewModel.setQualityPreset(preset, context) },
         onDestinationChange = { dest -> viewModel.setDestination(dest, context) },
@@ -170,9 +180,9 @@ fun MainScreen(
         onRetryItem = { id -> viewModel.retryItem(context, id) },
         onClearFinished = viewModel::clearFinished,
         onDismissBanner = viewModel::dismissBanner,
-        onPlayItem = { item -> item.outputUri?.let { MediaSaver.playVideo(context, it) } },
+        onPlayItem = { item -> item.outputUri?.let { MediaSaver.playMedia(context, it, item.type) } },
         onShareItem = { item ->
-            item.outputUri?.let { MediaSaver.shareVideo(context, it, item.outputFileName) }
+            item.outputUri?.let { MediaSaver.shareMedia(context, it, item.outputFileName, item.type) }
         }
     )
 }
@@ -186,6 +196,7 @@ fun MainScreenContent(
     onStartClick: () -> Unit,
     onCancelClick: () -> Unit,
     onLanguageChange: (AppLanguage) -> Unit = {},
+    onConversionTypeChange: (ConversionType) -> Unit = {},
     onModeChange: (ConversionMode) -> Unit,
     onPresetChange: (QualityPreset) -> Unit,
     onDestinationChange: (OutputDestination) -> Unit,
@@ -219,6 +230,11 @@ fun MainScreenContent(
                     versionName = updateState.currentVersionName,
                     isTurkish = strings.isTurkish,
                     showAddAvi = selectedTab == MainTab.HOME && state.items.isNotEmpty(),
+                    addLabel = if (state.conversionType == ConversionType.VIDEO_TO_MP3) {
+                        strings.addVideoShort
+                    } else {
+                        strings.addAviShort
+                    },
                     onQuickLanguageToggle = {
                         val next = if (strings.isTurkish) AppLanguage.ENGLISH else AppLanguage.TURKISH
                         onLanguageChange(next)
@@ -289,6 +305,7 @@ fun MainScreenContent(
                             .fillMaxSize()
                             .padding(innerPadding),
                         onAddFilesClick = onAddFilesClick,
+                        onConversionTypeChange = onConversionTypeChange,
                         onOpenSettings = { selectedTab = MainTab.SETTINGS },
                         onInstallUpdateClick = onInstallUpdateClick,
                         onGrantInstallPermissionClick = onGrantInstallPermissionClick,
@@ -329,6 +346,7 @@ private fun TopMainHeader(
     versionName: String,
     isTurkish: Boolean,
     showAddAvi: Boolean,
+    addLabel: String,
     onQuickLanguageToggle: () -> Unit,
     onAddFilesClick: () -> Unit
 ) {
@@ -424,7 +442,7 @@ private fun TopMainHeader(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(strings.addAviShort)
+                    Text(addLabel)
                 }
             }
         }
@@ -437,6 +455,7 @@ private fun HomeTabContent(
     updateState: UpdateUiState,
     modifier: Modifier = Modifier,
     onAddFilesClick: () -> Unit,
+    onConversionTypeChange: (ConversionType) -> Unit,
     onOpenSettings: () -> Unit,
     onInstallUpdateClick: () -> Unit,
     onGrantInstallPermissionClick: () -> Unit,
@@ -448,12 +467,21 @@ private fun HomeTabContent(
     onShareItem: (ConversionItem) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val isMp3 = state.conversionType == ConversionType.VIDEO_TO_MP3
 
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // AVI -> MP4  /  MP4 -> MP3 selector
+        item(key = "conversion_type_selector") {
+            ConversionTypeSelector(
+                selected = state.conversionType,
+                enabled = true,
+                onSelect = onConversionTypeChange
+            )
+        }
         // Active GitHub Auto-Update Alert Card on Main Menu
         if (updateState.phase in setOf(
                 UpdatePhase.UPDATE_AVAILABLE,
@@ -529,7 +557,7 @@ private fun HomeTabContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = AppIcons.AddVideo,
+                                imageVector = if (isMp3) AppIcons.MusicNote else AppIcons.AddVideo,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(38.dp)
@@ -537,14 +565,14 @@ private fun HomeTabContent(
                         }
                         Spacer(modifier = Modifier.height(18.dp))
                         Text(
-                            text = strings.heroTitle,
+                            text = if (isMp3) strings.heroTitleMp3 else strings.heroTitle,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = strings.heroSubtitle,
+                            text = if (isMp3) strings.heroSubtitleMp3 else strings.heroSubtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -563,7 +591,7 @@ private fun HomeTabContent(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = strings.chooseAviFiles,
+                                text = if (isMp3) strings.chooseMp3SourceFiles else strings.chooseAviFiles,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -607,7 +635,7 @@ private fun HomeTabContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = state.destination.folderDisplay,
+                                text = state.destination.folderFor(state.conversionType),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -636,14 +664,18 @@ private fun HomeTabContent(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = strings.modeTitle(state.mode),
+                                text = if (isMp3) "MP3" else strings.modeTitle(state.mode),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = strings.qualityLabel(state.qualityPreset),
+                                text = if (isMp3) {
+                                    "${strings.qualityLabel(state.qualityPreset)} • ${state.qualityPreset.mp3Bitrate.removeSuffix("k")} kbps"
+                                } else {
+                                    strings.qualityLabel(state.qualityPreset)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1077,7 +1109,8 @@ private fun SettingsTabContent(
                                 }
                             }
                             Text(
-                                text = strings.qualityDetail(state.qualityPreset),
+                                text = strings.qualityDetail(state.qualityPreset) + "\n" +
+                                    strings.mp3QualityDetail(state.qualityPreset),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 4.dp, bottom = 14.dp)
@@ -1219,6 +1252,7 @@ private fun ConversionItemCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     val metaParts = buildList {
+                        add(strings.conversionTypeLabel(item.type))
                         add(MediaSaver.formatBytes(item.sourceSizeBytes))
                         item.resolution?.let { add(it) }
                         if (item.videoCodec != null) {
@@ -1338,7 +1372,7 @@ private fun ConversionItemCard(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(strings.playMp4)
+                            Text(if (item.type == ConversionType.VIDEO_TO_MP3) strings.playMp3 else strings.playMp4)
                         }
                         OutlinedButton(
                             onClick = onShare,
@@ -1385,6 +1419,78 @@ private fun ConversionItemCard(
                 }
 
                 ItemStatus.QUEUED -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConversionTypeSelector(
+    selected: ConversionType,
+    enabled: Boolean,
+    onSelect: (ConversionType) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = strings.conversionTypeTitle,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ConversionType.entries.forEach { type ->
+                val isSelected = type == selected
+                val container = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surface
+                }
+                val content = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+                OutlinedCard(
+                    onClick = { onSelect(type) },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.outlinedCardColors(containerColor = container, contentColor = content),
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (type == ConversionType.VIDEO_TO_MP3) AppIcons.MusicNote else AppIcons.AddVideo,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = strings.conversionTypeLabel(type),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = strings.conversionTypeDetail(type),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
     }

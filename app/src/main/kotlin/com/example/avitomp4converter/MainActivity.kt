@@ -86,13 +86,13 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> {
                 val uri = extractSingleStreamUri(intent)
                 if (uri != null) {
-                    ConversionQueueManager.addUris(this, listOf(uri))
+                    ConversionQueueManager.addUris(this, listOf(uri), autoDetectFromShare = true)
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
                 val uris = extractMultipleStreamUris(intent)
                 if (uris.isNotEmpty()) {
-                    ConversionQueueManager.addUris(this, uris)
+                    ConversionQueueManager.addUris(this, uris, autoDetectFromShare = true)
                 }
             }
         }

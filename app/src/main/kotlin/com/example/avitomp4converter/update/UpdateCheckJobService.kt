@@ -14,7 +14,7 @@ class UpdateCheckJobService : JobService() {
 
     companion object {
         private const val JOB_ID = 4001
-        private const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L // Every 6 hours in background
+        private const val CHECK_INTERVAL_MS = 2L * 60L * 60L * 1000L // Every 2 hours in background
 
         fun schedulePeriodic(context: Context) {
             val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return

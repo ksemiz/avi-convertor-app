@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import com.example.avitomp4converter.engine.ConversionQueueManager
 import com.example.avitomp4converter.i18n.AppLanguage
 import com.example.avitomp4converter.model.ConversionMode
+import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
 import com.example.avitomp4converter.model.QueueState
@@ -44,6 +45,10 @@ class MainScreenViewModel : ViewModel() {
 
     fun setLanguage(language: AppLanguage, context: Context? = null) {
         ConversionQueueManager.setLanguage(language, context)
+    }
+
+    fun setConversionType(type: ConversionType, context: Context? = null) {
+        ConversionQueueManager.setConversionType(type, context)
     }
 
     fun setMode(mode: ConversionMode, context: Context? = null) {

@@ -4,6 +4,7 @@ data class RemoteVersionInfo(
     val versionName: String,
     val versionCode: Int? = null,
     val apkDownloadUrl: String,
+    val sha256: String? = null,
     val notesEn: String? = null,
     val notesTr: String? = null
 )
@@ -21,8 +22,8 @@ enum class UpdatePhase {
 }
 
 data class UpdateUiState(
-    val currentVersionName: String = "1.1.0",
-    val currentVersionCode: Int = 2,
+    val currentVersionName: String = "1.2.0",
+    val currentVersionCode: Int = 3,
     val autoUpdateEnabled: Boolean = true,
     val phase: UpdatePhase = UpdatePhase.IDLE,
     val availableVersion: RemoteVersionInfo? = null,

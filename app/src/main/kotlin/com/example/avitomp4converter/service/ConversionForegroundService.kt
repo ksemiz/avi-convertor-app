@@ -170,7 +170,7 @@ class ConversionForegroundService : Service() {
             strings.notifFinishedMixedTitle(completed, failed)
         }
         val body = if (completed > 0) {
-            strings.notifSavedBody(completed, state.destination.folderDisplay)
+            strings.notifSavedBody(completed, state.completedFoldersLabel)
         } else {
             strings.notifInspectBody
         }

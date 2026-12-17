@@ -32,7 +32,10 @@ class MainScreenTest {
                 onShareItem = {}
             )
         }
-        composeTestRule.onNodeWithText("AVI MP4 Dönüştürücü").assertExists()
-        composeTestRule.onNodeWithText("AVI Dosyalarını Seç").assertExists()
+        composeTestRule.onNodeWithText("NeLazım?").assertExists()
+        composeTestRule.onNodeWithText("Bugün ne lazım?").assertExists()
+        composeTestRule.onNodeWithText("Linkten Video & Resim İndir").assertExists()
+        composeTestRule.onNodeWithText("AVI → MP4 Dönüştür").assertExists()
+        composeTestRule.onNodeWithText("MP4 → MP3 Ses Çıkar").assertExists()
     }
 }

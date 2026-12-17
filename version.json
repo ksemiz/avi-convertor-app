@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3.0",
-  "apkUrl": "https://github.com/ksemiz/avi-convertor-app/raw/main/AVI-to-MP4-Converter-v1.3.0.apk",
-  "sha256": "0d31e981fffc44955578e3908311249b7cfccdad1a4cfce5cfe59cce2f082c52",
-  "notesTr": "Anlık push bildirim sistemi (Firebase Cloud Messaging) eklendi! Yeni sürümler ve duyurular artık uygulama kapalı olsa bile saniyeler içinde bildirilir. MP4'ten MP3'e dönüştürücü ve 4096-bit dijital imza dahildir.",
-  "notesEn": "Added instant push notifications (Firebase Cloud Messaging)! New releases and alerts arrive within seconds even when the app is closed, alongside MP4 to MP3 conversion and 4096-bit release signing."
+  "versionCode": 5,
+  "versionName": "1.4.0",
+  "apkUrl": "https://github.com/ksemiz/avi-convertor-app/raw/main/AVI-to-MP4-Converter-v1.4.0.apk",
+  "sha256": "aaaac18ee959160bc6fe2f39925d64fb067cf2fff182693fadc6fed2adae452c",
+  "notesTr": "Yeni özellikler eklendi, keşfetmek için uygulamayı güncelleyin! Linkten video ve resim indirme, yenilenen NeLazım? tasarımı ve İsviçre Çakısı logosu artık sizlerle.",
+  "notesEn": "New features added, update the app to explore them! Includes SaveFrom-style link video & image downloader, redesigned MediaKnife tool-list home screen, and custom logo."
 }

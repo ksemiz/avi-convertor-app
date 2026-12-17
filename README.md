@@ -1,9 +1,12 @@
-# AVI to MP4 & MP4 to MP3 Converter (Android 7.0+ & Honor 90)
+# NeLazım? / MediaKnife — Medya İsviçre Çakısı (Android 7.0+ & Honor 90)
 
-Native Kotlin + Jetpack Compose Android application that converts single or batch `.avi` videos to universal `.mp4` files and extracts audio from `.mp4` (and other video formats) into high-quality `.mp3` files with background service support.
+Native Kotlin + Jetpack Compose Android application (**NeLazım?** in Turkish / **MediaKnife** in English) featuring a professional tool-list home dashboard, custom Swiss-Army logo, SaveFrom-style **Link Video & Image Downloader**, batch `.avi` → `.mp4` conversion, and `.mp4` → `.mp3` audio extraction with background service support.
 
 ## Key Features
 
+- **Link Video & Image Downloader (`Linkten Video & Resim İndir`)**:
+  - SaveFrom-style link analyzer supporting **YouTube, Instagram, TikTok, X (Twitter), Pinterest, Reddit, Facebook, Vimeo, Dailymotion, Twitch, SoundCloud**, direct media links (`.mp4`, `.jpg`, `.png`, `.webp`, `.gif`, `.m3u8`, `.mp3`), and web pages (`og:video`, `og:image`).
+  - Quality selection (HD video+audio merge via FFmpegKit, MP3/M4A audio extraction, batch multi-image download, HD cover thumbnail), clipboard detection, Share-to-App (`text/plain`), and one-tap **To MP3** shortcut.
 - **MP4 to MP3 Audio Extraction (`MP4 → MP3`)**:
   - Built-in **FFmpegKit `full-gpl`** with `libmp3lame` support.
   - Lossless instant stream copy when the video already contains an MP3 audio track; otherwise encodes to MP3 at **320 kbps** (High), **192 kbps** (Balanced), or **128 kbps** (Compact).

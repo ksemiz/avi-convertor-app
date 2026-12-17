@@ -14,12 +14,19 @@
                 android:endY="108"
                 android:type="linear">
                 <item
-                    android:color="#003D59"
+                    android:color="#082032"
                     android:offset="0.0" />
                 <item
-                    android:color="#0077A3"
+                    android:color="#00506E"
+                    android:offset="0.55" />
+                <item
+                    android:color="#0E7490"
                     android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
+    <!-- Subtle diagonal light sheen -->
+    <path
+        android:fillColor="#14FFFFFF"
+        android:pathData="M0,0 L72,0 L28,108 L0,108 Z" />
 </vector>

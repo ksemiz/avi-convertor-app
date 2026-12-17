@@ -92,7 +92,8 @@ data class QueueState(
     val qualityPreset: QualityPreset = QualityPreset.BALANCED,
     val destination: OutputDestination = OutputDestination.MOVIES,
     val autoUpdateEnabled: Boolean = true,
-    val statusBanner: String? = null
+    val statusBanner: String? = null,
+    val openConverterType: ConversionType? = null
 ) {
     val queuedCount: Int
         get() = items.count { it.status == ItemStatus.QUEUED }

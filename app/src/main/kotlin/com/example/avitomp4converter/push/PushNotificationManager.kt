@@ -56,7 +56,7 @@ object PushNotificationManager {
         }
 
         val finalTitle = title.ifBlank {
-            if (isTurkish) "AVI MP4 Dönüştürücü" else "AVI to MP4 Converter"
+            if (isTurkish) "NeLazım?" else "MediaKnife"
         }
 
         return ResolvedPushMessage(

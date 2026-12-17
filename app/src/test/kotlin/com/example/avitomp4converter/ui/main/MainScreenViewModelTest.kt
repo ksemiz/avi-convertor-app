@@ -77,12 +77,12 @@ class MainScreenViewModelTest {
         val sysTrStrings = AppStrings.forLanguage(AppLanguage.SYSTEM, Locale.forLanguageTag("tr-TR"))
 
         assertTrue(trStrings.isTurkish)
-        assertEquals("AVI MP4 Dönüştürücü", trStrings.appTitle)
+        assertEquals("NeLazım?", trStrings.appTitle)
         assertEquals("Gelişmiş Ayarlar", trStrings.advancedSettingsTitle)
         assertEquals("Otomatik Güncelleme", trStrings.autoUpdateTitle)
 
         assertFalse(enStrings.isTurkish)
-        assertEquals("AVI to MP4 Converter", enStrings.appTitle)
+        assertEquals("MediaKnife", enStrings.appTitle)
 
         assertTrue(sysTrStrings.isTurkish)
     }

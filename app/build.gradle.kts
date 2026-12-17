@@ -20,13 +20,8 @@ android {
     applicationId = "com.example.avitomp4converter"
     minSdk = 24
     targetSdk = 35
-    versionCode = 4
-    versionName = "1.3.0"
-
-    ndk {
-      // Honor 90 uses arm64-v8a; armeabi-v7a supports older 32-bit Android 7.0+ devices
-      abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-    }
+    versionCode = 5
+    versionName = "1.4.0"
   }
 
   signingConfigs {
@@ -51,10 +46,19 @@ android {
   }
 
   buildTypes {
+    debug {
+      ndk {
+        abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+      }
+    }
     release {
       isMinifyEnabled = false
       signingConfig = signingConfigs.getByName("release")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      ndk {
+        // Honor 90 uses arm64-v8a; armeabi-v7a supports older 32-bit Android 7.0+ devices
+        abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+      }
     }
   }
   compileOptions {
@@ -74,6 +78,7 @@ android {
     }
     jniLibs {
       pickFirsts += "**/libc++_shared.so"
+      useLegacyPackaging = true
     }
   }
 }
@@ -96,6 +101,9 @@ dependencies {
 
   // FFmpeg / FFprobe engine (16 KB page aligned, arm64-v8a optimized, includes libmp3lame + libx264)
   implementation(libs.ffmpeg.kit.full.gpl)
+
+  // SaveFrom-style link video & media extractor (yt-dlp via youtubedl-android)
+  implementation(libs.youtubedl.android.library)
 
   // Firebase Cloud Messaging (instant high-priority push notifications & update triggers)
   implementation(platform(libs.firebase.bom))

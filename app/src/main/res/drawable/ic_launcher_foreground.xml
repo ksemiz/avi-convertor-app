@@ -4,22 +4,58 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Video frame rounded card -->
+
+    <!-- Left Secondary Blade (Audio / Music Tool) -->
     <path
-        android:fillColor="#26FFFFFF"
-        android:pathData="M30,34h48c3.3,0 6,2.7 6,6v28c0,3.3 -2.7,6 -6,6H30c-3.3,0 -6,-2.7 -6,-6V40c0,-3.3 2.7,-6 6,-6z" />
-    <!-- Play / Convert triangle -->
+        android:fillColor="#CBD5E1"
+        android:pathData="M34,57 L28,35 C27.4,32.5 29.8,30 32.5,31 L43,43 L43,57 Z" />
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M33.5,38 L37.5,41 L35.5,46 L31.5,43 Z" />
+
+    <!-- Right Tool Arm (Link / Download Arrow Tool) -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M65,57 L71,36 L77,31 C79,29.5 81.5,31.5 80.5,34 L73,57 Z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M73.5,38 L78.5,38 L76,43.5 Z" />
+
+    <!-- Center Main Knife Blade (Video / Converter) -->
+    <path
+        android:fillColor="#F1F5F9"
+        android:pathData="M45,56 L45,35 C45,29 51,24 54,23.5 C57,24 63,29 63,35 L63,56 Z" />
+    <!-- Subtle blade spine shading -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M54,23.5 C57,24 63,29 63,35 L63,56 L54,56 Z" />
+    <!-- Play icon cut on main blade -->
+    <path
+        android:fillColor="#00506E"
+        android:pathData="M50.5,37.5 L50.5,48.5 L59.5,43 Z" />
+
+    <!-- Swiss Army Knife Handle (Ruby Red Pill) -->
+    <path
+        android:fillColor="#B91C1C"
+        android:pathData="M36,56 H72 A10,10 0 0,1 82,66 A10,10 0 0,1 72,76 H36 A10,10 0 0,1 26,66 A10,10 0 0,1 36,56 Z" />
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M36,54 H72 A10,10 0 0,1 82,64 A10,10 0 0,1 72,74 H36 A10,10 0 0,1 26,64 A10,10 0 0,1 36,54 Z" />
+    <!-- Top highlight on handle -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M36,54 H72 A9.5,9.5 0 0,1 80.8,60 H27.2 A9.5,9.5 0 0,1 36,54 Z" />
+
+    <!-- White Swiss Cross Emblem -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M45,42v24l21,-12z" />
-    <!-- Circular conversion arrow arc -->
+        android:pathData="M52.2,58.2 H55.8 V69.8 H52.2 Z M48.2,62.2 H59.8 V65.8 H48.2 Z" />
+
+    <!-- Metallic Pivot Rivets -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M36,30 A26,26 0 0,1 74,32"
-        android:strokeWidth="3.6"
-        android:strokeColor="#87CFF9"
-        android:strokeLineCap="round" />
+        android:fillColor="#E2E8F0"
+        android:pathData="M36,61.3 A2.7,2.7 0 1,1 35.99,61.3 Z" />
     <path
-        android:fillColor="#87CFF9"
-        android:pathData="M76,35l-8,-1l5,-6z" />
+        android:fillColor="#E2E8F0"
+        android:pathData="M72,61.3 A2.7,2.7 0 1,1 71.99,61.3 Z" />
 </vector>

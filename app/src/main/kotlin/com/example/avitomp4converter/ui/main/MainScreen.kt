@@ -1,12 +1,21 @@
 package com.example.avitomp4converter.ui.main
 
 import android.Manifest
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -41,8 +51,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
@@ -52,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,14 +69,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.avitomp4converter.downloader.AnalyzedMedia
+import com.example.avitomp4converter.downloader.DownloadOption
+import com.example.avitomp4converter.downloader.DownloadTaskItem
+import com.example.avitomp4converter.downloader.DownloaderUiState
+import com.example.avitomp4converter.downloader.MediaKind
+import com.example.avitomp4converter.downloader.UrlSanitizer
 import com.example.avitomp4converter.engine.MediaSaver
 import com.example.avitomp4converter.i18n.AppLanguage
 import com.example.avitomp4converter.i18n.AppStrings
@@ -79,12 +96,18 @@ import com.example.avitomp4converter.model.ItemStatus
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
 import com.example.avitomp4converter.model.QueueState
+import com.example.avitomp4converter.ui.downloader.LinkDownloaderTabContent
 import com.example.avitomp4converter.ui.icons.AppIcons
+import com.example.avitomp4converter.ui.icons.BrandLogoMark
+import com.example.avitomp4converter.ui.theme.HandwritingFontFamily
 import com.example.avitomp4converter.update.UpdatePhase
 import com.example.avitomp4converter.update.UpdateUiState
 
-enum class MainTab {
-    HOME,
+enum class AppScreen {
+    DASHBOARD,
+    LINK_DOWNLOADER,
+    AVI_TO_MP4,
+    MP4_TO_MP3,
     SETTINGS
 }
 
@@ -96,6 +119,8 @@ fun MainScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val downloaderState by viewModel.downloaderState.collectAsStateWithLifecycle()
+    val requestedScreen by viewModel.requestedScreen.collectAsStateWithLifecycle()
 
     val pickVideosLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -159,10 +184,32 @@ fun MainScreen(
         pickVideosLauncher.launch(mimeTypes)
     }
 
+    fun readClipboardUrl(): String? {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+        val clip = cm.primaryClip ?: return null
+        if (clip.itemCount <= 0) return null
+        val text = clip.getItemAt(0).coerceToText(context)?.toString() ?: return null
+        return UrlSanitizer.normalizeUrl(text)
+    }
+
+    val resolvedRequestedScreen = when {
+        downloaderState.openTabRequested -> AppScreen.LINK_DOWNLOADER
+        state.openConverterType == ConversionType.VIDEO_TO_MP4 -> AppScreen.AVI_TO_MP4
+        state.openConverterType == ConversionType.VIDEO_TO_MP3 -> AppScreen.MP4_TO_MP3
+        else -> requestedScreen
+    }
+
     MainScreenContent(
         state = state,
         updateState = updateState,
+        downloaderState = downloaderState,
+        requestedScreen = resolvedRequestedScreen,
         modifier = modifier,
+        onConsumeRequestedScreen = {
+            viewModel.consumeRequestedScreen()
+            viewModel.consumeOpenDownloadScreenRequest()
+            viewModel.consumeOpenConverterScreenRequest()
+        },
         onAddFilesClick = ::launchFilePicker,
         onStartClick = ::triggerStartConversion,
         onCancelClick = viewModel::cancelConversion,
@@ -183,7 +230,40 @@ fun MainScreen(
         onPlayItem = { item -> item.outputUri?.let { MediaSaver.playMedia(context, it, item.type) } },
         onShareItem = { item ->
             item.outputUri?.let { MediaSaver.shareMedia(context, it, item.outputFileName, item.type) }
-        }
+        },
+        onDownloadTabSelected = {
+            viewModel.setClipboardSuggestion(readClipboardUrl())
+        },
+        onDownloadUrlChange = viewModel::updateDownloadUrl,
+        onDownloadUrlClear = viewModel::clearDownloadUrl,
+        onDownloadPasteClick = {
+            readClipboardUrl()?.let { clipUrl ->
+                viewModel.updateDownloadUrl(clipUrl)
+            }
+        },
+        onDownloadClipboardSuggestionClick = { viewModel.applyClipboardSuggestionAndAnalyze(context) },
+        onDownloadAnalyzeClick = { viewModel.analyzeDownloadLink(context) },
+        onDownloadCancelAnalysisClick = viewModel::cancelLinkAnalysis,
+        onDownloadFilterSelect = viewModel::selectDownloadFilter,
+        onDownloadOptionClick = { media, opt -> viewModel.startLinkDownload(context, media, opt) },
+        onDownloadAllImagesClick = { media -> viewModel.startDownloadAllImages(context, media) },
+        onDownloadOpenTaskClick = { task ->
+            task.outputUri?.let { MediaSaver.openDownloadedMedia(context, it, task.mimeType, task.kind) }
+        },
+        onDownloadShareTaskClick = { task ->
+            task.outputUri?.let {
+                MediaSaver.shareDownloadedMedia(context, it, task.title, task.mimeType, task.kind)
+            }
+        },
+        onDownloadConvertToMp3Click = { task ->
+            task.outputUri?.let { viewModel.sendDownloadedVideoToMp3Converter(context, it) }
+        },
+        onDownloadCancelTaskClick = { id -> viewModel.cancelDownloadTask(context, id) },
+        onDownloadRetryTaskClick = { id -> viewModel.retryDownloadTask(context, id) },
+        onDownloadRemoveTaskClick = viewModel::removeDownloadTask,
+        onDownloadClearFinishedClick = viewModel::clearFinishedDownloads,
+        onDownloadDismissBanner = viewModel::dismissDownloadBanner,
+        onDownloadUpdateEngineClick = { viewModel.updateDownloadEngine(context) }
     )
 }
 
@@ -192,6 +272,9 @@ fun MainScreenContent(
     state: QueueState,
     modifier: Modifier = Modifier,
     updateState: UpdateUiState = UpdateUiState(),
+    downloaderState: DownloaderUiState = DownloaderUiState(),
+    requestedScreen: AppScreen? = null,
+    onConsumeRequestedScreen: () -> Unit = {},
     onAddFilesClick: () -> Unit,
     onStartClick: () -> Unit,
     onCancelClick: () -> Unit,
@@ -210,10 +293,49 @@ fun MainScreenContent(
     onClearFinished: () -> Unit,
     onDismissBanner: () -> Unit,
     onPlayItem: (ConversionItem) -> Unit,
-    onShareItem: (ConversionItem) -> Unit
+    onShareItem: (ConversionItem) -> Unit,
+    onDownloadTabSelected: () -> Unit = {},
+    onDownloadUrlChange: (String) -> Unit = {},
+    onDownloadUrlClear: () -> Unit = {},
+    onDownloadPasteClick: () -> Unit = {},
+    onDownloadClipboardSuggestionClick: () -> Unit = {},
+    onDownloadAnalyzeClick: () -> Unit = {},
+    onDownloadCancelAnalysisClick: () -> Unit = {},
+    onDownloadFilterSelect: (MediaKind?) -> Unit = {},
+    onDownloadOptionClick: (AnalyzedMedia, DownloadOption) -> Unit = { _, _ -> },
+    onDownloadAllImagesClick: (AnalyzedMedia) -> Unit = {},
+    onDownloadOpenTaskClick: (DownloadTaskItem) -> Unit = {},
+    onDownloadShareTaskClick: (DownloadTaskItem) -> Unit = {},
+    onDownloadConvertToMp3Click: (DownloadTaskItem) -> Unit = {},
+    onDownloadCancelTaskClick: (String) -> Unit = {},
+    onDownloadRetryTaskClick: (String) -> Unit = {},
+    onDownloadRemoveTaskClick: (String) -> Unit = {},
+    onDownloadClearFinishedClick: () -> Unit = {},
+    onDownloadDismissBanner: () -> Unit = {},
+    onDownloadUpdateEngineClick: () -> Unit = {}
 ) {
     val strings = AppStrings.forLanguage(state.language)
-    var selectedTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var currentScreen by rememberSaveable { mutableStateOf(AppScreen.DASHBOARD) }
+
+    BackHandler(enabled = currentScreen != AppScreen.DASHBOARD) {
+        currentScreen = AppScreen.DASHBOARD
+    }
+
+    LaunchedEffect(requestedScreen) {
+        if (requestedScreen != null) {
+            currentScreen = requestedScreen
+            onConsumeRequestedScreen()
+        }
+    }
+
+    LaunchedEffect(currentScreen) {
+        when (currentScreen) {
+            AppScreen.LINK_DOWNLOADER -> onDownloadTabSelected()
+            AppScreen.AVI_TO_MP4 -> onConversionTypeChange(ConversionType.VIDEO_TO_MP4)
+            AppScreen.MP4_TO_MP3 -> onConversionTypeChange(ConversionType.VIDEO_TO_MP3)
+            else -> Unit
+        }
+    }
 
     val hasPendingUpdate = updateState.phase in setOf(
         UpdatePhase.UPDATE_AVAILABLE,
@@ -225,16 +347,22 @@ fun MainScreenContent(
     CompositionLocalProvider(LocalAppStrings provides strings) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                TopMainHeader(
+                TopAppHeader(
+                    currentScreen = currentScreen,
                     versionName = updateState.currentVersionName,
                     isTurkish = strings.isTurkish,
-                    showAddAvi = selectedTab == MainTab.HOME && state.items.isNotEmpty(),
-                    addLabel = if (state.conversionType == ConversionType.VIDEO_TO_MP3) {
+                    hasPendingUpdate = hasPendingUpdate,
+                    showAddFiles = (currentScreen == AppScreen.AVI_TO_MP4 || currentScreen == AppScreen.MP4_TO_MP3) &&
+                        state.items.isNotEmpty(),
+                    addLabel = if (currentScreen == AppScreen.MP4_TO_MP3) {
                         strings.addVideoShort
                     } else {
                         strings.addAviShort
                     },
+                    onBackClick = { currentScreen = AppScreen.DASHBOARD },
+                    onOpenSettingsClick = { currentScreen = AppScreen.SETTINGS },
                     onQuickLanguageToggle = {
                         val next = if (strings.isTurkish) AppLanguage.ENGLISH else AppLanguage.TURKISH
                         onLanguageChange(next)
@@ -243,8 +371,15 @@ fun MainScreenContent(
                 )
             },
             bottomBar = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (selectedTab == MainTab.HOME && state.items.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .navigationBarsPadding()
+                ) {
+                    if ((currentScreen == AppScreen.AVI_TO_MP4 || currentScreen == AppScreen.MP4_TO_MP3) &&
+                        state.items.isNotEmpty()
+                    ) {
                         BottomBatchControlBar(
                             state = state,
                             onStartClick = onStartClick,
@@ -253,88 +388,113 @@ fun MainScreenContent(
                             onAddMoreClick = onAddFilesClick
                         )
                     }
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = selectedTab == MainTab.HOME,
-                            onClick = { selectedTab = MainTab.HOME },
-                            icon = {
-                                BadgedBox(
-                                    badge = {
-                                        if (state.items.isNotEmpty()) {
-                                            Badge { Text("${state.items.size}") }
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Home,
-                                        contentDescription = strings.navHome
-                                    )
-                                }
-                            },
-                            label = { Text(strings.navHome) }
-                        )
-                        NavigationBarItem(
-                            selected = selectedTab == MainTab.SETTINGS,
-                            onClick = { selectedTab = MainTab.SETTINGS },
-                            icon = {
-                                BadgedBox(
-                                    badge = {
-                                        if (hasPendingUpdate) {
-                                            Badge()
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = AppIcons.Settings,
-                                        contentDescription = strings.navSettings
-                                    )
-                                }
-                            },
-                            label = { Text(strings.navSettings) }
-                        )
-                    }
+                    Text(
+                        text = strings.signatureText,
+                        fontFamily = HandwritingFontFamily,
+                        fontSize = 14.sp,
+                        letterSpacing = 0.4.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 8.dp)
+                    )
                 }
             }
         ) { innerPadding ->
-            when (selectedTab) {
-                MainTab.HOME -> {
-                    HomeTabContent(
-                        state = state,
-                        updateState = updateState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                        onAddFilesClick = onAddFilesClick,
-                        onConversionTypeChange = onConversionTypeChange,
-                        onOpenSettings = { selectedTab = MainTab.SETTINGS },
-                        onInstallUpdateClick = onInstallUpdateClick,
-                        onGrantInstallPermissionClick = onGrantInstallPermissionClick,
-                        onRemoveItem = onRemoveItem,
-                        onRetryItem = onRetryItem,
-                        onClearFinished = onClearFinished,
-                        onDismissBanner = onDismissBanner,
-                        onPlayItem = onPlayItem,
-                        onShareItem = onShareItem
-                    )
-                }
+            AnimatedContent(
+                targetState = currentScreen,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140))
+                },
+                label = "screen_transition",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) { screen ->
+                when (screen) {
+                    AppScreen.DASHBOARD -> {
+                        DashboardContent(
+                            state = state,
+                            updateState = updateState,
+                            downloaderState = downloaderState,
+                            modifier = Modifier.fillMaxSize(),
+                            onOpenLinkDownloader = { currentScreen = AppScreen.LINK_DOWNLOADER },
+                            onOpenAviToMp4 = {
+                                onConversionTypeChange(ConversionType.VIDEO_TO_MP4)
+                                currentScreen = AppScreen.AVI_TO_MP4
+                            },
+                            onOpenMp4ToMp3 = {
+                                onConversionTypeChange(ConversionType.VIDEO_TO_MP3)
+                                currentScreen = AppScreen.MP4_TO_MP3
+                            },
+                            onOpenSettings = { currentScreen = AppScreen.SETTINGS },
+                            onInstallUpdateClick = onInstallUpdateClick,
+                            onGrantInstallPermissionClick = onGrantInstallPermissionClick
+                        )
+                    }
 
-                MainTab.SETTINGS -> {
-                    SettingsTabContent(
-                        state = state,
-                        updateState = updateState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                        onLanguageChange = onLanguageChange,
-                        onDestinationChange = onDestinationChange,
-                        onAutoUpdateToggle = onAutoUpdateToggle,
-                        onCheckUpdatesClick = onCheckUpdatesClick,
-                        onInstallUpdateClick = onInstallUpdateClick,
-                        onGrantInstallPermissionClick = onGrantInstallPermissionClick,
-                        onModeChange = onModeChange,
-                        onPresetChange = onPresetChange,
-                        onResetAdvancedDefaults = onResetAdvancedDefaults
-                    )
+                    AppScreen.AVI_TO_MP4,
+                    AppScreen.MP4_TO_MP3 -> {
+                        ConverterToolContent(
+                            state = state,
+                            updateState = updateState,
+                            modifier = Modifier.fillMaxSize(),
+                            onAddFilesClick = onAddFilesClick,
+                            onOpenSettings = { currentScreen = AppScreen.SETTINGS },
+                            onInstallUpdateClick = onInstallUpdateClick,
+                            onGrantInstallPermissionClick = onGrantInstallPermissionClick,
+                            onRemoveItem = onRemoveItem,
+                            onRetryItem = onRetryItem,
+                            onClearFinished = onClearFinished,
+                            onDismissBanner = onDismissBanner,
+                            onPlayItem = onPlayItem,
+                            onShareItem = onShareItem
+                        )
+                    }
+
+                    AppScreen.LINK_DOWNLOADER -> {
+                        LinkDownloaderTabContent(
+                            state = downloaderState,
+                            modifier = Modifier.fillMaxSize(),
+                            onUrlChange = onDownloadUrlChange,
+                            onClearUrl = onDownloadUrlClear,
+                            onPasteClick = onDownloadPasteClick,
+                            onClipboardSuggestionClick = onDownloadClipboardSuggestionClick,
+                            onAnalyzeClick = onDownloadAnalyzeClick,
+                            onCancelAnalysisClick = onDownloadCancelAnalysisClick,
+                            onFilterSelect = onDownloadFilterSelect,
+                            onDownloadOptionClick = onDownloadOptionClick,
+                            onDownloadAllImagesClick = onDownloadAllImagesClick,
+                            onOpenTaskClick = onDownloadOpenTaskClick,
+                            onShareTaskClick = onDownloadShareTaskClick,
+                            onConvertToMp3Click = onDownloadConvertToMp3Click,
+                            onCancelTaskClick = onDownloadCancelTaskClick,
+                            onRetryTaskClick = onDownloadRetryTaskClick,
+                            onRemoveTaskClick = onDownloadRemoveTaskClick,
+                            onClearFinishedClick = onDownloadClearFinishedClick,
+                            onDismissBanner = onDownloadDismissBanner
+                        )
+                    }
+
+                    AppScreen.SETTINGS -> {
+                        SettingsTabContent(
+                            state = state,
+                            updateState = updateState,
+                            downloaderState = downloaderState,
+                            modifier = Modifier.fillMaxSize(),
+                            onLanguageChange = onLanguageChange,
+                            onDestinationChange = onDestinationChange,
+                            onAutoUpdateToggle = onAutoUpdateToggle,
+                            onCheckUpdatesClick = onCheckUpdatesClick,
+                            onInstallUpdateClick = onInstallUpdateClick,
+                            onGrantInstallPermissionClick = onGrantInstallPermissionClick,
+                            onUpdateDownloadEngineClick = onDownloadUpdateEngineClick,
+                            onModeChange = onModeChange,
+                            onPresetChange = onPresetChange,
+                            onResetAdvancedDefaults = onResetAdvancedDefaults
+                        )
+                    }
                 }
             }
         }
@@ -342,11 +502,15 @@ fun MainScreenContent(
 }
 
 @Composable
-private fun TopMainHeader(
+private fun TopAppHeader(
+    currentScreen: AppScreen,
     versionName: String,
     isTurkish: Boolean,
-    showAddAvi: Boolean,
+    hasPendingUpdate: Boolean,
+    showAddFiles: Boolean,
     addLabel: String,
+    onBackClick: () -> Unit,
+    onOpenSettingsClick: () -> Unit,
     onQuickLanguageToggle: () -> Unit,
     onAddFilesClick: () -> Unit
 ) {
@@ -357,105 +521,446 @@ private fun TopMainHeader(
             .fillMaxWidth()
             .statusBarsPadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
+        if (currentScreen == AppScreen.DASHBOARD) {
+            Row(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = AppIcons.Bolt,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = strings.appTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
+                BrandLogoMark(modifier = Modifier.size(44.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "v$versionName",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            text = strings.appTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "v$versionName",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = strings.appSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                OutlinedButton(
+                    onClick = onQuickLanguageToggle,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Language,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isTurkish) "TR" else "EN",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(2.dp))
+
+                IconButton(onClick = onOpenSettingsClick) {
+                    BadgedBox(
+                        badge = {
+                            if (hasPendingUpdate) {
+                                Badge()
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Settings,
+                            contentDescription = strings.navSettings,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Text(
-                    text = strings.appSubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            OutlinedButton(
-                onClick = onQuickLanguageToggle,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Icon(
-                    imageVector = AppIcons.Language,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (isTurkish) "TR" else "EN",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
-                )
+        } else {
+            val screenTitle = when (currentScreen) {
+                AppScreen.LINK_DOWNLOADER -> strings.toolLinkTitle
+                AppScreen.AVI_TO_MP4 -> strings.toolAviTitle
+                AppScreen.MP4_TO_MP3 -> strings.toolMp3Title
+                AppScreen.SETTINGS -> strings.navSettings
+                AppScreen.DASHBOARD -> strings.appTitle
             }
-
-            if (showAddAvi) {
-                Spacer(modifier = Modifier.width(8.dp))
-                FilledTonalButton(
-                    onClick = onAddFilesClick,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = AppIcons.AddVideo,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = AppIcons.ArrowBack,
+                            contentDescription = strings.back
+                        )
+                    }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(addLabel)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = screenTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = strings.appTitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (showAddFiles) {
+                        FilledTonalButton(
+                            onClick = onAddFilesClick,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.AddVideo,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(addLabel)
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onQuickLanguageToggle,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Language,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isTurkish) "TR" else "EN",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             }
         }
     }
 }
 
 @Composable
-private fun HomeTabContent(
+private fun DashboardContent(
+    state: QueueState,
+    updateState: UpdateUiState,
+    downloaderState: DownloaderUiState,
+    modifier: Modifier = Modifier,
+    onOpenLinkDownloader: () -> Unit,
+    onOpenAviToMp4: () -> Unit,
+    onOpenMp4ToMp3: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onInstallUpdateClick: () -> Unit,
+    onGrantInstallPermissionClick: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val aviQueueCount = state.items.count {
+        it.type == ConversionType.VIDEO_TO_MP4 &&
+            it.status in setOf(ItemStatus.QUEUED, ItemStatus.ANALYZING, ItemStatus.CONVERTING, ItemStatus.SAVING)
+    }
+    val mp3QueueCount = state.items.count {
+        it.type == ConversionType.VIDEO_TO_MP3 &&
+            it.status in setOf(ItemStatus.QUEUED, ItemStatus.ANALYZING, ItemStatus.CONVERTING, ItemStatus.SAVING)
+    }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (updateState.phase in setOf(
+                UpdatePhase.UPDATE_AVAILABLE,
+                UpdatePhase.DOWNLOADING,
+                UpdatePhase.READY_TO_INSTALL,
+                UpdatePhase.PERMISSION_REQUIRED,
+                UpdatePhase.INSTALLING
+            )
+        ) {
+            item(key = "dashboard_update_card") {
+                LiveUpdateCard(
+                    updateState = updateState,
+                    onInstallUpdateClick = onInstallUpdateClick,
+                    onGrantInstallPermissionClick = onGrantInstallPermissionClick
+                )
+            }
+        }
+
+        item(key = "dashboard_hero_header") {
+            Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                Text(
+                    text = strings.dashboardKicker,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.dashboardHeadline,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = strings.dashboardSubtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item(key = "tool_link_downloader") {
+            DashboardToolCard(
+                title = strings.toolLinkTitle,
+                subtitle = strings.toolLinkSubtitle,
+                tags = strings.toolLinkTags,
+                icon = AppIcons.Download,
+                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                iconTint = MaterialTheme.colorScheme.primary,
+                activeBadgeText = downloaderState.activeDownloadCount.takeIf { it > 0 }?.let {
+                    strings.dashboardActiveTasks(it)
+                },
+                onClick = onOpenLinkDownloader
+            )
+        }
+
+        item(key = "tool_avi_to_mp4") {
+            DashboardToolCard(
+                title = strings.toolAviTitle,
+                subtitle = strings.toolAviSubtitle,
+                tags = strings.toolAviTags,
+                icon = AppIcons.Movie,
+                iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                iconTint = MaterialTheme.colorScheme.secondary,
+                activeBadgeText = aviQueueCount.takeIf { it > 0 }?.let {
+                    strings.dashboardActiveTasks(it)
+                },
+                onClick = onOpenAviToMp4
+            )
+        }
+
+        item(key = "tool_mp4_to_mp3") {
+            DashboardToolCard(
+                title = strings.toolMp3Title,
+                subtitle = strings.toolMp3Subtitle,
+                tags = strings.toolMp3Tags,
+                icon = AppIcons.MusicNote,
+                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                iconTint = MaterialTheme.colorScheme.tertiary,
+                activeBadgeText = mp3QueueCount.takeIf { it > 0 }?.let {
+                    strings.dashboardActiveTasks(it)
+                },
+                onClick = onOpenMp4ToMp3
+            )
+        }
+
+        item(key = "tool_settings_row") {
+            Surface(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Settings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.dashboardSettingsTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "${strings.destinationLabel(state.destination)} • ${strings.qualityLabel(state.qualityPreset)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = AppIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DashboardToolCard(
+    title: String,
+    subtitle: String,
+    tags: List<String>,
+    icon: ImageVector,
+    iconContainerColor: Color,
+    iconTint: Color,
+    activeBadgeText: String? = null,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(iconContainerColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (activeBadgeText != null) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = activeBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tags.forEach { tag ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConverterToolContent(
     state: QueueState,
     updateState: UpdateUiState,
     modifier: Modifier = Modifier,
     onAddFilesClick: () -> Unit,
-    onConversionTypeChange: (ConversionType) -> Unit,
     onOpenSettings: () -> Unit,
     onInstallUpdateClick: () -> Unit,
     onGrantInstallPermissionClick: () -> Unit,
@@ -471,18 +976,10 @@ private fun HomeTabContent(
 
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // AVI -> MP4  /  MP4 -> MP3 selector
-        item(key = "conversion_type_selector") {
-            ConversionTypeSelector(
-                selected = state.conversionType,
-                enabled = true,
-                onSelect = onConversionTypeChange
-            )
-        }
-        // Active GitHub Auto-Update Alert Card on Main Menu
+        // Active GitHub Auto-Update Alert Card
         if (updateState.phase in setOf(
                 UpdatePhase.UPDATE_AVAILABLE,
                 UpdatePhase.DOWNLOADING,
@@ -732,6 +1229,7 @@ private fun HomeTabContent(
 private fun SettingsTabContent(
     state: QueueState,
     updateState: UpdateUiState,
+    downloaderState: DownloaderUiState = DownloaderUiState(),
     modifier: Modifier = Modifier,
     onLanguageChange: (AppLanguage) -> Unit,
     onDestinationChange: (OutputDestination) -> Unit,
@@ -739,6 +1237,7 @@ private fun SettingsTabContent(
     onCheckUpdatesClick: () -> Unit,
     onInstallUpdateClick: () -> Unit,
     onGrantInstallPermissionClick: () -> Unit,
+    onUpdateDownloadEngineClick: () -> Unit = {},
     onModeChange: (ConversionMode) -> Unit,
     onPresetChange: (QualityPreset) -> Unit,
     onResetAdvancedDefaults: () -> Unit
@@ -1017,6 +1516,47 @@ private fun SettingsTabContent(
                                 Text(strings.checkUpdatesButton)
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider()
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = strings.dlEngineTitle,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = strings.dlEngineSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    downloaderState.engineUpdateMessage?.let { msg ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (downloaderState.isEngineUpdating) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onUpdateDownloadEngineClick,
+                        enabled = !downloaderState.isEngineUpdating,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.dlEngineUpdateButton)
                     }
                 }
             }
@@ -1419,78 +1959,6 @@ private fun ConversionItemCard(
                 }
 
                 ItemStatus.QUEUED -> Unit
-            }
-        }
-    }
-}
-
-@Composable
-private fun ConversionTypeSelector(
-    selected: ConversionType,
-    enabled: Boolean,
-    onSelect: (ConversionType) -> Unit
-) {
-    val strings = LocalAppStrings.current
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = strings.conversionTypeTitle,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            ConversionType.entries.forEach { type ->
-                val isSelected = type == selected
-                val container = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surface
-                }
-                val content = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-                OutlinedCard(
-                    onClick = { onSelect(type) },
-                    enabled = enabled,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.outlinedCardColors(containerColor = container, contentColor = content),
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (type == ConversionType.VIDEO_TO_MP3) AppIcons.MusicNote else AppIcons.AddVideo,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = strings.conversionTypeLabel(type),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = strings.conversionTypeDetail(type),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
             }
         }
     }

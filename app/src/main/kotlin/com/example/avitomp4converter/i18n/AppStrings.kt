@@ -1,6 +1,8 @@
 package com.example.avitomp4converter.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.avitomp4converter.downloader.DownloadStatus
+import com.example.avitomp4converter.downloader.MediaKind
 import com.example.avitomp4converter.model.ConversionMode
 import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.ItemStatus
@@ -32,6 +34,7 @@ interface AppText {
     val isTurkish: Boolean
     val appTitle: String
     val appSubtitle: String
+    val signatureText: String
     val navHome: String
     val navSettings: String
     val addAviShort: String
@@ -154,12 +157,73 @@ interface AppText {
     val errorNoAudioTrack: String
     val noAudioPlayerToast: String
     val shareMp3ChooserTitle: String
+
+    // Link Downloader (SaveFrom-style)
+    val navDownload: String
+    val dlHeroTitle: String
+    val dlHeroSubtitle: String
+    val dlUrlPlaceholder: String
+    val dlPasteButton: String
+    val dlClipboardSuggestion: (url: String) -> String
+    val dlAnalyzeButton: String
+    val dlAnalyzingLabel: String
+    val dlCancelAnalysis: String
+    val dlSupportedTitle: String
+    val dlSupportedSubtitle: String
+    val dlFilterAll: String
+    fun dlKindLabel(kind: MediaKind): String
+    val dlRecommendedBadge: String
+    val dlDownloadButton: String
+    val dlDownloadAllImages: (count: Int) -> String
+    val dlDownloadsHeader: (count: Int) -> String
+    val dlClearFinished: String
+    fun dlStatusLabel(status: DownloadStatus): String
+    val dlStepDownloading: String
+    val dlStepProcessing: String
+    val dlStepSaving: String
+    val dlOpenVideo: String
+    val dlOpenImage: String
+    val dlOpenAudio: String
+    val dlConvertToMp3: String
+    val dlNoImageViewerToast: String
+    val dlShareImageChooserTitle: String
+    val dlStatusCancelled: String
+    val dlBannerStarted: (title: String) -> String
+    val dlBannerCompleted: (path: String) -> String
+    val dlErrorInvalidUrl: String
+    fun dlErrorNoMedia(detail: String?): String
+    fun dlErrorAnalyzeFailed(detail: String): String
+    val dlEngineTitle: String
+    val dlEngineSubtitle: String
+    val dlEngineUpdateButton: String
+    val dlEngineUpdating: String
+    val dlEngineUpdated: String
+    val dlEngineAlreadyUpToDate: String
+    fun dlEngineUpdateFailed(detail: String): String
+
+    // Dashboard (Tool List Home)
+    val dashboardKicker: String
+    val dashboardHeadline: String
+    val dashboardSubtitle: String
+    val toolLinkTitle: String
+    val toolLinkSubtitle: String
+    val toolLinkTags: List<String>
+    val toolAviTitle: String
+    val toolAviSubtitle: String
+    val toolAviTags: List<String>
+    val toolMp3Title: String
+    val toolMp3Subtitle: String
+    val toolMp3Tags: List<String>
+    val dashboardSettingsTitle: String
+    val dashboardActiveTasks: (count: Int) -> String
+    val back: String
 }
 
 object EnglishStrings : AppText {
     override val isTurkish = false
-    override val appTitle = "AVI to MP4 Converter"
-    override val appSubtitle = "AVI → MP4 • MP4 → MP3 Converter"
+    override val appTitle = "MediaKnife"
+    override val appSubtitle = "Media Swiss Knife • Convert & Save"
+    override val signatureText = "by Nostraq for you"
     override val navHome = "Convert"
     override val navSettings = "Settings"
     override val addAviShort = "Add AVI"
@@ -304,7 +368,7 @@ object EnglishStrings : AppText {
     override val shareChooserTitle = "Share MP4 video"
     override val shareErrorToast = "Unable to open Share menu."
 
-    override val conversionTypeTitle = "What do you want to convert?"
+    override val conversionTypeTitle = "What do you need today?"
     override fun conversionTypeLabel(type: ConversionType): String = when (type) {
         ConversionType.VIDEO_TO_MP4 -> "AVI → MP4"
         ConversionType.VIDEO_TO_MP3 -> "MP4 → MP3"
@@ -325,12 +389,85 @@ object EnglishStrings : AppText {
     override val errorNoAudioTrack = "This video has no audio track, so no MP3 can be created."
     override val noAudioPlayerToast = "No music player app found to open MP3."
     override val shareMp3ChooserTitle = "Share MP3 audio"
+
+    override val navDownload = "Link Saver"
+    override val dlHeroTitle = "Download Video & Image from Link"
+    override val dlHeroSubtitle = "Paste any link from YouTube, Instagram, TikTok, X, Pinterest, Reddit, or a direct media URL to preview and save in HD."
+    override val dlUrlPlaceholder = "Paste video or image link (https://…)"
+    override val dlPasteButton = "Paste"
+    override val dlClipboardSuggestion: (String) -> String = { url -> "Paste from clipboard: $url" }
+    override val dlAnalyzeButton = "Find Media & Qualities"
+    override val dlAnalyzingLabel = "Inspecting link & extracting media…"
+    override val dlCancelAnalysis = "Cancel"
+    override val dlSupportedTitle = "Works with popular platforms & direct links"
+    override val dlSupportedSubtitle = "YouTube, Instagram, TikTok, X (Twitter), Facebook, Pinterest, Reddit, Vimeo, SoundCloud, and direct .mp4 / .jpg / .png / .m3u8 URLs."
+    override val dlFilterAll = "All"
+    override fun dlKindLabel(kind: MediaKind): String = when (kind) {
+        MediaKind.VIDEO -> "Video"
+        MediaKind.IMAGE -> "Image"
+        MediaKind.AUDIO -> "Audio"
+    }
+    override val dlRecommendedBadge = "Best"
+    override val dlDownloadButton = "Download"
+    override val dlDownloadAllImages: (Int) -> String = { count -> "Download All Images ($count)" }
+    override val dlDownloadsHeader: (Int) -> String = { count -> "Downloads ($count)" }
+    override val dlClearFinished = "Clear Finished"
+    override fun dlStatusLabel(status: DownloadStatus): String = when (status) {
+        DownloadStatus.QUEUED -> "Queued"
+        DownloadStatus.DOWNLOADING -> "Downloading"
+        DownloadStatus.PROCESSING -> "Merging"
+        DownloadStatus.SAVING -> "Saving"
+        DownloadStatus.COMPLETED -> "Saved"
+        DownloadStatus.FAILED -> "Failed"
+        DownloadStatus.CANCELLED -> "Cancelled"
+    }
+    override val dlStepDownloading = "Downloading media…"
+    override val dlStepProcessing = "Processing & merging streams…"
+    override val dlStepSaving = "Saving to gallery / folder…"
+    override val dlOpenVideo = "Play"
+    override val dlOpenImage = "View"
+    override val dlOpenAudio = "Play"
+    override val dlConvertToMp3 = "To MP3"
+    override val dlNoImageViewerToast = "No image viewer app found to open this image."
+    override val dlShareImageChooserTitle = "Share image"
+    override val dlStatusCancelled = "Download cancelled"
+    override val dlBannerStarted: (String) -> String = { title -> "Downloading: $title" }
+    override val dlBannerCompleted: (String) -> String = { path -> "Saved to $path" }
+    override val dlErrorInvalidUrl = "Please enter a valid http/https link."
+    override fun dlErrorNoMedia(detail: String?): String =
+        if (!detail.isNullOrBlank()) "No downloadable video or image found at this link. ($detail)"
+        else "No downloadable video or image found at this link."
+    override fun dlErrorAnalyzeFailed(detail: String): String = "Could not inspect link: $detail"
+    override val dlEngineTitle = "Link Extractor Engine (yt-dlp)"
+    override val dlEngineSubtitle = "Update extractor rules if a social platform changes its format"
+    override val dlEngineUpdateButton = "Update Extractor Engine"
+    override val dlEngineUpdating = "Updating extractor engine…"
+    override val dlEngineUpdated = "Extractor engine updated successfully"
+    override val dlEngineAlreadyUpToDate = "Extractor engine is already up to date"
+    override fun dlEngineUpdateFailed(detail: String): String = "Extractor update failed: $detail"
+
+    override val dashboardKicker = "MEDIA SWISS KNIFE"
+    override val dashboardHeadline = "What do you need today?"
+    override val dashboardSubtitle = "Pick a tool and get it done in seconds."
+    override val toolLinkTitle = "Download Video & Image"
+    override val toolLinkSubtitle = "Save HD videos, photos & audio from YouTube, Instagram, TikTok, X & direct links"
+    override val toolLinkTags = listOf("HD Video", "Photos", "MP3 Audio")
+    override val toolAviTitle = "Convert AVI to MP4"
+    override val toolAviSubtitle = "Convert AVI videos into universal H.264 MP4 with fast lossless copy or encode"
+    override val toolAviTags = listOf("Lossless Copy", "Batch Queue")
+    override val toolMp3Title = "Extract MP3 Audio"
+    override val toolMp3Subtitle = "Extract audio tracks from MP4, MKV & MOV into crisp MP3 up to 320 kbps"
+    override val toolMp3Tags = listOf("320 kbps", "Music Folder")
+    override val dashboardSettingsTitle = "Settings & Preferences"
+    override val dashboardActiveTasks: (Int) -> String = { count -> "$count active" }
+    override val back = "Back"
 }
 
 object TurkishStrings : AppText {
     override val isTurkish = true
-    override val appTitle = "AVI MP4 Dönüştürücü"
-    override val appSubtitle = "AVI → MP4 • MP4 → MP3 Dönüştürücü"
+    override val appTitle = "NeLazım?"
+    override val appSubtitle = "Medya İsviçre Çakısı • Dönüştür & İndir"
+    override val signatureText = "by Nostraq for you"
     override val navHome = "Ana Menü"
     override val navSettings = "Ayarlar"
     override val addAviShort = "AVI Ekle"
@@ -475,7 +612,7 @@ object TurkishStrings : AppText {
     override val shareChooserTitle = "MP4 videoyu paylaş"
     override val shareErrorToast = "Paylaşım menüsü açılamadı."
 
-    override val conversionTypeTitle = "Ne dönüştürmek istiyorsunuz?"
+    override val conversionTypeTitle = "Bugün ne lazım?"
     override fun conversionTypeLabel(type: ConversionType): String = when (type) {
         ConversionType.VIDEO_TO_MP4 -> "AVI → MP4"
         ConversionType.VIDEO_TO_MP3 -> "MP4 → MP3"
@@ -496,6 +633,78 @@ object TurkishStrings : AppText {
     override val errorNoAudioTrack = "Bu videoda ses yok, bu yüzden MP3 oluşturulamaz."
     override val noAudioPlayerToast = "MP3 açmak için müzik çalar bulunamadı."
     override val shareMp3ChooserTitle = "MP3 sesi paylaş"
+
+    override val navDownload = "Link İndir"
+    override val dlHeroTitle = "Linkten Video ve Resim İndir"
+    override val dlHeroSubtitle = "YouTube, Instagram, TikTok, X, Pinterest, Reddit veya doğrudan medya bağlantısı yapıştırın; kaliteleri görüp tek dokunuşla indirin."
+    override val dlUrlPlaceholder = "Video veya resim linkini yapıştırın (https://…)"
+    override val dlPasteButton = "Yapıştır"
+    override val dlClipboardSuggestion: (String) -> String = { url -> "Panodan yapıştır: $url" }
+    override val dlAnalyzeButton = "Medyayı Bul ve Listele"
+    override val dlAnalyzingLabel = "Bağlantı inceleniyor, medya seçenekleri hazırlanıyor…"
+    override val dlCancelAnalysis = "İptal"
+    override val dlSupportedTitle = "Desteklenen platformlar ve doğrudan linkler"
+    override val dlSupportedSubtitle = "YouTube, Instagram, TikTok, X (Twitter), Facebook, Pinterest, Reddit, Vimeo, SoundCloud ve doğrudan .mp4 / .jpg / .png / .m3u8 bağlantıları."
+    override val dlFilterAll = "Tümü"
+    override fun dlKindLabel(kind: MediaKind): String = when (kind) {
+        MediaKind.VIDEO -> "Video"
+        MediaKind.IMAGE -> "Resim"
+        MediaKind.AUDIO -> "Ses"
+    }
+    override val dlRecommendedBadge = "Önerilen"
+    override val dlDownloadButton = "İndir"
+    override val dlDownloadAllImages: (Int) -> String = { count -> "Tüm Resimleri İndir ($count)" }
+    override val dlDownloadsHeader: (Int) -> String = { count -> "İndirilenler ($count)" }
+    override val dlClearFinished = "Bitenleri Temizle"
+    override fun dlStatusLabel(status: DownloadStatus): String = when (status) {
+        DownloadStatus.QUEUED -> "Sırada"
+        DownloadStatus.DOWNLOADING -> "İndiriliyor"
+        DownloadStatus.PROCESSING -> "Birleştiriliyor"
+        DownloadStatus.SAVING -> "Kaydediliyor"
+        DownloadStatus.COMPLETED -> "Kaydedildi"
+        DownloadStatus.FAILED -> "Hata"
+        DownloadStatus.CANCELLED -> "İptal"
+    }
+    override val dlStepDownloading = "Medya indiriliyor…"
+    override val dlStepProcessing = "Video ve ses birleştiriliyor…"
+    override val dlStepSaving = "Galeriye / klasöre kaydediliyor…"
+    override val dlOpenVideo = "Oynat"
+    override val dlOpenImage = "Aç"
+    override val dlOpenAudio = "Çal"
+    override val dlConvertToMp3 = "MP3 Yap"
+    override val dlNoImageViewerToast = "Resmi açacak bir uygulama bulunamadı."
+    override val dlShareImageChooserTitle = "Resmi paylaş"
+    override val dlStatusCancelled = "İndirme iptal edildi"
+    override val dlBannerStarted: (String) -> String = { title -> "İndiriliyor: $title" }
+    override val dlBannerCompleted: (String) -> String = { path -> "Kaydedildi: $path" }
+    override val dlErrorInvalidUrl = "Lütfen geçerli bir http/https bağlantısı girin."
+    override fun dlErrorNoMedia(detail: String?): String =
+        if (!detail.isNullOrBlank()) "Bu bağlantıda indirilebilir video veya resim bulunamadı. ($detail)"
+        else "Bu bağlantıda indirilebilir video veya resim bulunamadı."
+    override fun dlErrorAnalyzeFailed(detail: String): String = "Bağlantı incelenemedi: $detail"
+    override val dlEngineTitle = "Link Çözücü Motoru (yt-dlp)"
+    override val dlEngineSubtitle = "Sosyal medya siteleri değişirse indirme motorunu güncelleyin"
+    override val dlEngineUpdateButton = "İndirme Motorunu Güncelle"
+    override val dlEngineUpdating = "İndirme motoru güncelleniyor…"
+    override val dlEngineUpdated = "İndirme motoru başarıyla güncellendi"
+    override val dlEngineAlreadyUpToDate = "İndirme motoru zaten en güncel sürümde"
+    override fun dlEngineUpdateFailed(detail: String): String = "Motor güncellenemedi: $detail"
+
+    override val dashboardKicker = "MEDYA İSVİÇRE ÇAKISI"
+    override val dashboardHeadline = "Bugün ne lazım?"
+    override val dashboardSubtitle = "Bir araç seçin, saniyeler içinde halledin."
+    override val toolLinkTitle = "Linkten Video & Resim İndir"
+    override val toolLinkSubtitle = "YouTube, Instagram, TikTok, X, Pinterest ve doğrudan linklerden HD kaydet"
+    override val toolLinkTags = listOf("HD Video", "Resim", "MP3 Ses")
+    override val toolAviTitle = "AVI → MP4 Dönüştür"
+    override val toolAviSubtitle = "AVI videoları her cihazda açılan H.264 MP4 formatına kayıpsız veya yüksek kalitede çevir"
+    override val toolAviTags = listOf("Kayıpsız Kopya", "Toplu İşlem")
+    override val toolMp3Title = "MP4 → MP3 Ses Çıkar"
+    override val toolMp3Subtitle = "Videoların sesini 320 kbps'ye kadar kaliteli MP3 müzik dosyası olarak kaydet"
+    override val toolMp3Tags = listOf("320 kbps", "Müzik Klasörü")
+    override val dashboardSettingsTitle = "Ayarlar ve Tercihler"
+    override val dashboardActiveTasks: (Int) -> String = { count -> "$count aktif işlem" }
+    override val back = "Geri"
 }
 
 object AppStrings {

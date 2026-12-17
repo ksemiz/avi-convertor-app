@@ -112,14 +112,21 @@ object ConversionQueueManager {
 
             if (newItems.isNotEmpty()) {
                 val strings = currentStrings()
+                val detectedType = newItems.first().type
                 _state.update { current ->
                     current.copy(
+                        conversionType = if (autoDetectFromShare) detectedType else current.conversionType,
                         items = current.items + newItems,
-                        statusBanner = strings.bannerAddedFiles(newItems.size)
+                        statusBanner = strings.bannerAddedFiles(newItems.size),
+                        openConverterType = if (autoDetectFromShare) detectedType else current.openConverterType
                     )
                 }
             }
         }
+    }
+
+    fun consumeOpenConverterType() {
+        _state.update { it.copy(openConverterType = null) }
     }
 
     fun setLanguage(language: AppLanguage, context: Context? = null) {

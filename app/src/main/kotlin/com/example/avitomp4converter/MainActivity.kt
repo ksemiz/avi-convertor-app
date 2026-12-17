@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.example.avitomp4converter.downloader.LinkDownloadManager
 import com.example.avitomp4converter.engine.ConversionQueueManager
 import com.example.avitomp4converter.push.PushNotificationManager
 import com.example.avitomp4converter.ui.main.MainScreen
@@ -86,9 +87,16 @@ class MainActivity : ComponentActivity() {
                 GitHubUpdateManager.startUpdateNow(this)
             }
             Intent.ACTION_SEND -> {
-                val uri = extractSingleStreamUri(intent)
-                if (uri != null) {
-                    ConversionQueueManager.addUris(this, listOf(uri), autoDetectFromShare = true)
+                if (intent.type?.startsWith("text/") == true) {
+                    val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    if (!sharedText.isNullOrBlank()) {
+                        LinkDownloadManager.handleSharedLink(this, sharedText)
+                    }
+                } else {
+                    val uri = extractSingleStreamUri(intent)
+                    if (uri != null) {
+                        ConversionQueueManager.addUris(this, listOf(uri), autoDetectFromShare = true)
+                    }
                 }
             }
             Intent.ACTION_SEND_MULTIPLE -> {

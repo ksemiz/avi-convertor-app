@@ -454,6 +454,25 @@ object MediaSaver {
         }
     }
 
+    fun openWhatsApp(context: Context): Boolean {
+        val strings = AppStrings.forLanguage(AppPreferences.load(context).language)
+        val pm = context.packageManager
+        val launchIntent = pm.getLaunchIntentForPackage("com.whatsapp")
+            ?: pm.getLaunchIntentForPackage("com.whatsapp.w4b")
+        if (launchIntent == null) {
+            Toast.makeText(context, strings.stickerWhatsAppNotInstalledToast, Toast.LENGTH_SHORT).show()
+            return false
+        }
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(launchIntent)
+            true
+        }.getOrElse {
+            Toast.makeText(context, strings.stickerWhatsAppNotInstalledToast, Toast.LENGTH_SHORT).show()
+            false
+        }
+    }
+
     fun formatBytes(bytes: Long): String {
         if (bytes <= 0L) return "—"
         val kb = 1024.0

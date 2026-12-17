@@ -8,6 +8,8 @@ import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.ItemStatus
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
+import com.example.avitomp4converter.sticker.StickerAudioMode
+import com.example.avitomp4converter.sticker.StickerCropMode
 import java.util.Locale
 
 enum class AppLanguage(val code: String) {
@@ -217,6 +219,61 @@ interface AppText {
     val dashboardSettingsTitle: String
     val dashboardActiveTasks: (count: Int) -> String
     val back: String
+
+    // WhatsApp Sound Sticker Creator
+    val toolStickerTitle: String
+    val toolStickerSubtitle: String
+    val toolStickerTags: List<String>
+    val stickerHeroTitle: String
+    val stickerHeroSubtitle: String
+    val stickerLimitsTitle: String
+    val stickerLimitCanvasChip: String
+    val stickerLimitDurationChip: String
+    val stickerLimitCodecChip: String
+    val stickerLimitsNote: String
+    val stickerVideoSectionTitle: String
+    val stickerPickVideoButton: String
+    val stickerChangeVideoButton: String
+    val stickerVideoProbing: String
+    val stickerVideoStartLabel: (sec: Float) -> String
+    val stickerVideoTrimNote: String
+    val stickerAudioSectionTitle: String
+    val stickerPickAudioButton: String
+    val stickerChangeAudioButton: String
+    val stickerAudioProbing: String
+    val stickerAudioStartLabel: (sec: Float) -> String
+    val stickerPreviewAudioButton: String
+    val stickerStopAudioButton: String
+    val stickerOptionsSectionTitle: String
+    val stickerDurationLabel: (sec: Float, maxSec: Float) -> String
+    val stickerCompliantBadge: String
+    val stickerCropModeTitle: String
+    fun stickerCropModeLabel(mode: StickerCropMode): String
+    val stickerAudioModeTitle: String
+    fun stickerAudioModeLabel(mode: StickerAudioMode): String
+    val stickerLoopShortVideoTitle: String
+    val stickerLoopShortVideoSubtitle: String
+    val stickerCreateButton: String
+    val stickerMissingInputsHint: String
+    val stickerCancelButton: String
+    val stickerStatusPreparing: String
+    val stickerStatusEncoding: (percent: Int) -> String
+    val stickerStatusSaving: String
+    val stickerResultsHeader: (count: Int) -> String
+    val stickerClearResults: String
+    val stickerPlayButton: String
+    val stickerShareButton: String
+    val stickerOpenWhatsAppButton: String
+    val stickerWhatsAppNotInstalledToast: String
+    val stickerGuideTitle: String
+    val stickerGuideSteps: List<String>
+    val stickerBannerCreated: (path: String) -> String
+    val stickerBannerCancelled: String
+    val stickerErrorMissingInputs: String
+    val stickerErrorNoVideo: String
+    val stickerErrorNoAudio: String
+    fun stickerErrorReadFailed(detail: String): String
+    fun stickerErrorBuildFailed(detail: String): String
 }
 
 object EnglishStrings : AppText {
@@ -461,6 +518,73 @@ object EnglishStrings : AppText {
     override val dashboardSettingsTitle = "Settings & Preferences"
     override val dashboardActiveTasks: (Int) -> String = { count -> "$count active" }
     override val back = "Back"
+
+    override val toolStickerTitle = "WhatsApp Sound Sticker"
+    override val toolStickerSubtitle = "Combine a video and audio clip within WhatsApp's 5s & 512×512 limits"
+    override val toolStickerTags = listOf("Max 5s", "512×512", "Video + Audio")
+    override val stickerHeroTitle = "Create Sound Sticker"
+    override val stickerHeroSubtitle = "Pick a video and an audio clip. Both are trimmed, cropped to 512×512, and encoded to WhatsApp's native sound sticker limits."
+    override val stickerLimitsTitle = "WhatsApp Sound Sticker Limits"
+    override val stickerLimitCanvasChip = "512×512 (1:1)"
+    override val stickerLimitDurationChip = "Max 5.0s"
+    override val stickerLimitCodecChip = "H.264 + AAC"
+    override val stickerLimitsNote = "Video sound stickers support up to 5.0s in WhatsApp (static photo stickers allow up to 10s)."
+    override val stickerVideoSectionTitle = "1. Select Video"
+    override val stickerPickVideoButton = "Choose Video"
+    override val stickerChangeVideoButton = "Change"
+    override val stickerVideoProbing = "Inspecting video…"
+    override val stickerVideoStartLabel: (Float) -> String = { sec -> String.format(Locale.US, "Video start: %.1fs", sec) }
+    override val stickerVideoTrimNote = "Longer videos are trimmed to fit the 5.0s limit."
+    override val stickerAudioSectionTitle = "2. Select Audio"
+    override val stickerPickAudioButton = "Choose Audio"
+    override val stickerChangeAudioButton = "Change"
+    override val stickerAudioProbing = "Inspecting audio…"
+    override val stickerAudioStartLabel: (Float) -> String = { sec -> String.format(Locale.US, "Audio start: %.1fs", sec) }
+    override val stickerPreviewAudioButton = "Preview Audio"
+    override val stickerStopAudioButton = "Stop"
+    override val stickerOptionsSectionTitle = "3. Sticker Limits & Format"
+    override val stickerDurationLabel: (Float, Float) -> String = { sec, maxSec ->
+        String.format(Locale.US, "Sticker duration: %.1fs (max %.1fs)", sec, maxSec)
+    }
+    override val stickerCompliantBadge = "Within WhatsApp limits ✓"
+    override val stickerCropModeTitle = "Square Framing (512×512)"
+    override fun stickerCropModeLabel(mode: StickerCropMode): String = when (mode) {
+        StickerCropMode.CENTER_CROP -> "Fill & Crop (1:1)"
+        StickerCropMode.FIT_BLUR -> "Blur Background"
+        StickerCropMode.FIT_BLACK -> "Fit (Black Bars)"
+    }
+    override val stickerAudioModeTitle = "Audio Mix"
+    override fun stickerAudioModeLabel(mode: StickerAudioMode): String = when (mode) {
+        StickerAudioMode.SELECTED_AUDIO_ONLY -> "Selected Audio Only"
+        StickerAudioMode.MIX_WITH_VIDEO -> "Mix with Video Audio"
+    }
+    override val stickerLoopShortVideoTitle = "Loop short video"
+    override val stickerLoopShortVideoSubtitle = "Repeat short clips seamlessly to match the audio duration"
+    override val stickerCreateButton = "Create Sound Sticker"
+    override val stickerMissingInputsHint = "Select both a video and an audio file to continue"
+    override val stickerCancelButton = "Cancel"
+    override val stickerStatusPreparing = "Preparing media files…"
+    override val stickerStatusEncoding: (Int) -> String = { pct -> "Encoding 512×512 sound sticker… $pct%" }
+    override val stickerStatusSaving = "Saving sticker to Gallery…"
+    override val stickerResultsHeader: (Int) -> String = { count -> "Ready Sound Stickers ($count)" }
+    override val stickerClearResults = "Clear List"
+    override val stickerPlayButton = "Preview"
+    override val stickerShareButton = "Share"
+    override val stickerOpenWhatsAppButton = "Open WhatsApp"
+    override val stickerWhatsAppNotInstalledToast = "WhatsApp is not installed on this device."
+    override val stickerGuideTitle = "How to add in WhatsApp?"
+    override val stickerGuideSteps = listOf(
+        "1. Open any chat in WhatsApp → Stickers → Create (+).",
+        "2. Pick the saved 512×512 sticker video from your Gallery.",
+        "3. WhatsApp keeps the 5s sound automatically — tap Send!"
+    )
+    override val stickerBannerCreated: (String) -> String = { path -> "Sound sticker saved: $path" }
+    override val stickerBannerCancelled = "Sticker creation cancelled"
+    override val stickerErrorMissingInputs = "Please select both a video and an audio file."
+    override val stickerErrorNoVideo = "Selected file does not contain a video stream."
+    override val stickerErrorNoAudio = "Selected file does not contain an audio track."
+    override fun stickerErrorReadFailed(detail: String) = "Could not inspect selected file: $detail"
+    override fun stickerErrorBuildFailed(detail: String) = "Failed to create sound sticker: $detail"
 }
 
 object TurkishStrings : AppText {
@@ -705,6 +829,73 @@ object TurkishStrings : AppText {
     override val dashboardSettingsTitle = "Ayarlar ve Tercihler"
     override val dashboardActiveTasks: (Int) -> String = { count -> "$count aktif işlem" }
     override val back = "Geri"
+
+    override val toolStickerTitle = "WhatsApp Sesli Sticker"
+    override val toolStickerSubtitle = "Video ve sesi WhatsApp 5 sn & 512×512 sınırlarında birleştir"
+    override val toolStickerTags = listOf("Maks. 5 sn", "512×512", "Video + Ses")
+    override val stickerHeroTitle = "Sesli Sticker Oluştur"
+    override val stickerHeroSubtitle = "Bir video ve bir ses dosyası seçin. WhatsApp sesli çıkartma kurallarına göre 512×512 kareye kırpılıp 5 saniye sınırında birleştirilir."
+    override val stickerLimitsTitle = "WhatsApp Sesli Sticker Sınırları"
+    override val stickerLimitCanvasChip = "512×512 (1:1)"
+    override val stickerLimitDurationChip = "Maks. 5.0 sn"
+    override val stickerLimitCodecChip = "H.264 + AAC"
+    override val stickerLimitsNote = "Videolu sesli çıkartmalarda WhatsApp sınırı en fazla 5.0 saniyedir (sabit fotoğraflarda 10 sn)."
+    override val stickerVideoSectionTitle = "1. Video Seç"
+    override val stickerPickVideoButton = "Video Seç"
+    override val stickerChangeVideoButton = "Değiştir"
+    override val stickerVideoProbing = "Video inceleniyor…"
+    override val stickerVideoStartLabel: (Float) -> String = { sec -> String.format(Locale.US, "Video başlangıcı: %.1f sn", sec) }
+    override val stickerVideoTrimNote = "Uzun videolar 5.0 sn sınırına göre kesilir."
+    override val stickerAudioSectionTitle = "2. Ses Seç"
+    override val stickerPickAudioButton = "Ses Seç"
+    override val stickerChangeAudioButton = "Değiştir"
+    override val stickerAudioProbing = "Ses inceleniyor…"
+    override val stickerAudioStartLabel: (Float) -> String = { sec -> String.format(Locale.US, "Ses başlangıcı: %.1f sn", sec) }
+    override val stickerPreviewAudioButton = "Sesi Dinle"
+    override val stickerStopAudioButton = "Durdur"
+    override val stickerOptionsSectionTitle = "3. Sınırlar ve Görünüm"
+    override val stickerDurationLabel: (Float, Float) -> String = { sec, maxSec ->
+        String.format(Locale.US, "Sticker süresi: %.1f sn (maks. %.1f sn)", sec, maxSec)
+    }
+    override val stickerCompliantBadge = "WhatsApp limitine uygun ✓"
+    override val stickerCropModeTitle = "Kare Kadraj (512×512)"
+    override fun stickerCropModeLabel(mode: StickerCropMode): String = when (mode) {
+        StickerCropMode.CENTER_CROP -> "Kırp (1:1)"
+        StickerCropMode.FIT_BLUR -> "Blur Arka Plan"
+        StickerCropMode.FIT_BLACK -> "Siyah Sığdır"
+    }
+    override val stickerAudioModeTitle = "Ses Karışımı"
+    override fun stickerAudioModeLabel(mode: StickerAudioMode): String = when (mode) {
+        StickerAudioMode.SELECTED_AUDIO_ONLY -> "Sadece Seçilen Ses"
+        StickerAudioMode.MIX_WITH_VIDEO -> "Video Sesi + Seçilen Ses"
+    }
+    override val stickerLoopShortVideoTitle = "Kısa videoyu döngüle"
+    override val stickerLoopShortVideoSubtitle = "Video sesten kısaysa ses süresi boyunca başa sarar"
+    override val stickerCreateButton = "Sesli Sticker Oluştur"
+    override val stickerMissingInputsHint = "Devam etmek için hem video hem de ses seçin"
+    override val stickerCancelButton = "İptal Et"
+    override val stickerStatusPreparing = "Medya dosyaları hazırlanıyor…"
+    override val stickerStatusEncoding: (Int) -> String = { pct -> "512×512 sesli sticker hazırlanıyor… %$pct" }
+    override val stickerStatusSaving = "Galeriye kaydediliyor…"
+    override val stickerResultsHeader: (Int) -> String = { count -> "Hazır Sesli Stickerlar ($count)" }
+    override val stickerClearResults = "Listeyi Temizle"
+    override val stickerPlayButton = "Önizle"
+    override val stickerShareButton = "Paylaş"
+    override val stickerOpenWhatsAppButton = "WhatsApp'ı Aç"
+    override val stickerWhatsAppNotInstalledToast = "Bu cihazda WhatsApp yüklü değil."
+    override val stickerGuideTitle = "WhatsApp'a Nasıl Eklenir?"
+    override val stickerGuideSteps = listOf(
+        "1. WhatsApp'ta bir sohbet açın → Çıkartmalar → Oluştur (+) dokunun.",
+        "2. Galeriden oluşturduğunuz 512×512 videoyu seçin.",
+        "3. WhatsApp 5 saniyelik sesi otomatik ekler — Gönder'e dokunun!"
+    )
+    override val stickerBannerCreated: (String) -> String = { path -> "Sesli sticker kaydedildi: $path" }
+    override val stickerBannerCancelled = "Sesli sticker oluşturma iptal edildi"
+    override val stickerErrorMissingInputs = "Lütfen hem bir video hem de bir ses dosyası seçin."
+    override val stickerErrorNoVideo = "Seçilen dosyada video akışı bulunamadı."
+    override val stickerErrorNoAudio = "Seçilen dosyada ses parçası bulunamadı."
+    override fun stickerErrorReadFailed(detail: String) = "Seçilen dosya okunamadı: $detail"
+    override fun stickerErrorBuildFailed(detail: String) = "Sesli sticker oluşturulamadı: $detail"
 }
 
 object AppStrings {

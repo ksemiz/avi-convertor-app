@@ -15,6 +15,10 @@ import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
 import com.example.avitomp4converter.model.QueueState
+import com.example.avitomp4converter.sticker.SoundStickerManager
+import com.example.avitomp4converter.sticker.SoundStickerUiState
+import com.example.avitomp4converter.sticker.StickerAudioMode
+import com.example.avitomp4converter.sticker.StickerCropMode
 import com.example.avitomp4converter.update.GitHubUpdateManager
 import com.example.avitomp4converter.update.UpdateUiState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +30,7 @@ class MainScreenViewModel : ViewModel() {
     val uiState: StateFlow<QueueState> = ConversionQueueManager.state
     val updateState: StateFlow<UpdateUiState> = GitHubUpdateManager.state
     val downloaderState: StateFlow<DownloaderUiState> = LinkDownloadManager.state
+    val stickerState: StateFlow<SoundStickerUiState> = SoundStickerManager.state
 
     private val _requestedScreen = MutableStateFlow<AppScreen?>(null)
     val requestedScreen: StateFlow<AppScreen?> = _requestedScreen.asStateFlow()
@@ -175,5 +180,66 @@ class MainScreenViewModel : ViewModel() {
         ConversionQueueManager.setConversionType(ConversionType.VIDEO_TO_MP3, context)
         ConversionQueueManager.addUris(context, listOf(uri), type = ConversionType.VIDEO_TO_MP3)
         _requestedScreen.value = AppScreen.MP4_TO_MP3
+    }
+
+    // WhatsApp Sound Sticker actions
+    fun selectStickerVideo(context: Context, uri: Uri) {
+        SoundStickerManager.selectVideo(context, uri)
+    }
+
+    fun selectStickerAudio(context: Context, uri: Uri) {
+        SoundStickerManager.selectAudio(context, uri)
+    }
+
+    fun clearStickerVideo() {
+        SoundStickerManager.clearVideo()
+    }
+
+    fun clearStickerAudio() {
+        SoundStickerManager.clearAudio()
+    }
+
+    fun setStickerVideoStart(startSec: Float) {
+        SoundStickerManager.setVideoStartSec(startSec)
+    }
+
+    fun setStickerAudioStart(startSec: Float) {
+        SoundStickerManager.setAudioStartSec(startSec)
+    }
+
+    fun setStickerDuration(durationSec: Float) {
+        SoundStickerManager.setDurationSec(durationSec)
+    }
+
+    fun setStickerCropMode(cropMode: StickerCropMode) {
+        SoundStickerManager.setCropMode(cropMode)
+    }
+
+    fun setStickerAudioMode(audioMode: StickerAudioMode) {
+        SoundStickerManager.setAudioMode(audioMode)
+    }
+
+    fun setStickerLoopShortVideo(enabled: Boolean) {
+        SoundStickerManager.setLoopShortVideo(enabled)
+    }
+
+    fun createSoundSticker(context: Context) {
+        SoundStickerManager.createSticker(context)
+    }
+
+    fun cancelSoundStickerBuild() {
+        SoundStickerManager.cancelBuild()
+    }
+
+    fun dismissStickerBanner() {
+        SoundStickerManager.dismissBanner()
+    }
+
+    fun removeCreatedSticker(id: String) {
+        SoundStickerManager.removeCreatedSticker(id)
+    }
+
+    fun clearCreatedStickers() {
+        SoundStickerManager.clearCreatedStickers()
     }
 }

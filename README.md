@@ -4,6 +4,9 @@ Native Kotlin + Jetpack Compose Android application (**NeLazım?** in Turkish / 
 
 ## Key Features
 
+- **WhatsApp Sound Sticker Creator (`WhatsApp Sesli Sticker`)**:
+  - Dedicated creation tab where users select both a **video** and an **audio** file (with start-time trimming & audio preview).
+  - Enforces official WhatsApp Sound Sticker limits: **512×512 (1:1)** square framing (`Fill & Crop`, `Blur Background`, or `Fit Black Bars`), **0.5s – 5.0s** duration hard cap, automatic short-video looping, and **H.264 + AAC** encoding saved directly to Gallery for WhatsApp's **Create Sticker** picker, plus one-tap **Open WhatsApp** & **Share**.
 - **Link Video & Image Downloader (`Linkten Video & Resim İndir`)**:
   - SaveFrom-style link analyzer supporting **YouTube, Instagram, TikTok, X (Twitter), Pinterest, Reddit, Facebook, Vimeo, Dailymotion, Twitch, SoundCloud**, direct media links (`.mp4`, `.jpg`, `.png`, `.webp`, `.gif`, `.m3u8`, `.mp3`), and web pages (`og:video`, `og:image`).
   - Quality selection (HD video+audio merge via FFmpegKit, MP3/M4A audio extraction, batch multi-image download, HD cover thumbnail), clipboard detection, Share-to-App (`text/plain`), and one-tap **To MP3** shortcut.

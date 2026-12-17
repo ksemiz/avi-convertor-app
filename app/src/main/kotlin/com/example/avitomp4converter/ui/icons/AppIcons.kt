@@ -1,6 +1,7 @@
 package com.example.avitomp4converter.ui.icons
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -686,6 +687,111 @@ object AppIcons {
                 lineTo(8.59f, 16.59f)
                 lineTo(10f, 18f)
                 lineTo(16f, 12f)
+                close()
+            }
+        }.build()
+    }
+
+    val SoundSticker: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SoundSticker",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Rounded square sticker body with folded bottom-right corner & EvenOdd speaker cutout
+            path(
+                fill = SolidColor(Color.Black),
+                pathFillType = PathFillType.EvenOdd
+            ) {
+                // Outer sticker shape
+                moveTo(19f, 3f)
+                horizontalLineTo(5f)
+                curveTo(3.9f, 3f, 3f, 3.9f, 3f, 5f)
+                verticalLineTo(19f)
+                curveTo(3f, 20.1f, 3.9f, 21f, 5f, 21f)
+                horizontalLineTo(15f)
+                lineTo(21f, 15f)
+                verticalLineTo(5f)
+                curveTo(21f, 3.9f, 20.1f, 3f, 19f, 3f)
+                close()
+                // Folded corner cutout
+                moveTo(14.5f, 19.5f)
+                verticalLineTo(15.5f)
+                curveTo(14.5f, 14.95f, 14.95f, 14.5f, 15.5f, 14.5f)
+                horizontalLineTo(19.5f)
+                lineTo(14.5f, 19.5f)
+                close()
+                // Speaker icon cutout inside sticker
+                moveTo(7f, 10f)
+                horizontalLineTo(9.5f)
+                lineTo(12.5f, 7.2f)
+                verticalLineTo(16.8f)
+                lineTo(9.5f, 14f)
+                horizontalLineTo(7f)
+                verticalLineTo(10f)
+                close()
+                // Sound wave arc cutout
+                moveTo(14.2f, 9f)
+                curveTo(15.6f, 9.7f, 16.5f, 10.8f, 16.5f, 12f)
+                curveTo(16.5f, 13.2f, 15.6f, 14.3f, 14.2f, 15f)
+                verticalLineTo(13.3f)
+                curveTo(14.9f, 12.9f, 15.3f, 12.5f, 15.3f, 12f)
+                curveTo(15.3f, 11.5f, 14.9f, 11.1f, 14.2f, 10.7f)
+                verticalLineTo(9f)
+                close()
+            }
+        }.build()
+    }
+
+    val VolumeUp: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "VolumeUp",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(3f, 9f)
+                verticalLineTo(15f)
+                horizontalLineTo(7f)
+                lineTo(12f, 20f)
+                verticalLineTo(4f)
+                lineTo(7f, 9f)
+                horizontalLineTo(3f)
+                close()
+                moveTo(16.5f, 12f)
+                curveTo(16.5f, 10.23f, 15.48f, 8.71f, 14f, 7.97f)
+                verticalLineTo(16.02f)
+                curveTo(15.48f, 15.29f, 16.5f, 13.77f, 16.5f, 12f)
+                close()
+                moveTo(14f, 3.23f)
+                verticalLineTo(5.29f)
+                curveTo(16.89f, 6.15f, 19f, 8.83f, 19f, 12f)
+                curveTo(19f, 15.17f, 16.89f, 17.85f, 14f, 18.71f)
+                verticalLineTo(20.77f)
+                curveTo(18.01f, 19.86f, 21f, 16.28f, 21f, 12f)
+                curveTo(21f, 7.72f, 18.01f, 4.14f, 14f, 3.23f)
+                close()
+            }
+        }.build()
+    }
+
+    val Stop: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Stop",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(6f, 6f)
+                horizontalLineTo(18f)
+                verticalLineTo(18f)
+                horizontalLineTo(6f)
                 close()
             }
         }.build()

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -96,9 +98,14 @@ import com.example.avitomp4converter.model.ItemStatus
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
 import com.example.avitomp4converter.model.QueueState
+import com.example.avitomp4converter.sticker.CreatedStickerItem
+import com.example.avitomp4converter.sticker.SoundStickerUiState
+import com.example.avitomp4converter.sticker.StickerAudioMode
+import com.example.avitomp4converter.sticker.StickerCropMode
 import com.example.avitomp4converter.ui.downloader.LinkDownloaderTabContent
 import com.example.avitomp4converter.ui.icons.AppIcons
 import com.example.avitomp4converter.ui.icons.BrandLogoMark
+import com.example.avitomp4converter.ui.sticker.SoundStickerTabContent
 import com.example.avitomp4converter.ui.theme.HandwritingFontFamily
 import com.example.avitomp4converter.update.UpdatePhase
 import com.example.avitomp4converter.update.UpdateUiState
@@ -106,6 +113,7 @@ import com.example.avitomp4converter.update.UpdateUiState
 enum class AppScreen {
     DASHBOARD,
     LINK_DOWNLOADER,
+    SOUND_STICKER,
     AVI_TO_MP4,
     MP4_TO_MP3,
     SETTINGS
@@ -120,6 +128,7 @@ fun MainScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val downloaderState by viewModel.downloaderState.collectAsStateWithLifecycle()
+    val stickerState by viewModel.stickerState.collectAsStateWithLifecycle()
     val requestedScreen by viewModel.requestedScreen.collectAsStateWithLifecycle()
 
     val pickVideosLauncher = rememberLauncherForActivityResult(
@@ -203,6 +212,7 @@ fun MainScreen(
         state = state,
         updateState = updateState,
         downloaderState = downloaderState,
+        stickerState = stickerState,
         requestedScreen = resolvedRequestedScreen,
         modifier = modifier,
         onConsumeRequestedScreen = {
@@ -263,7 +273,29 @@ fun MainScreen(
         onDownloadRemoveTaskClick = viewModel::removeDownloadTask,
         onDownloadClearFinishedClick = viewModel::clearFinishedDownloads,
         onDownloadDismissBanner = viewModel::dismissDownloadBanner,
-        onDownloadUpdateEngineClick = { viewModel.updateDownloadEngine(context) }
+        onDownloadUpdateEngineClick = { viewModel.updateDownloadEngine(context) },
+        onStickerSelectVideoUri = { uri -> viewModel.selectStickerVideo(context, uri) },
+        onStickerSelectAudioUri = { uri -> viewModel.selectStickerAudio(context, uri) },
+        onStickerClearVideo = viewModel::clearStickerVideo,
+        onStickerClearAudio = viewModel::clearStickerAudio,
+        onStickerVideoStartChange = viewModel::setStickerVideoStart,
+        onStickerAudioStartChange = viewModel::setStickerAudioStart,
+        onStickerDurationChange = viewModel::setStickerDuration,
+        onStickerCropModeChange = viewModel::setStickerCropMode,
+        onStickerAudioModeChange = viewModel::setStickerAudioMode,
+        onStickerLoopShortVideoChange = viewModel::setStickerLoopShortVideo,
+        onStickerCreateClick = { viewModel.createSoundSticker(context) },
+        onStickerCancelClick = viewModel::cancelSoundStickerBuild,
+        onStickerDismissBanner = viewModel::dismissStickerBanner,
+        onStickerPlayCreated = { item ->
+            MediaSaver.playMedia(context, item.outputUri, ConversionType.VIDEO_TO_MP4)
+        },
+        onStickerShareCreated = { item ->
+            MediaSaver.shareMedia(context, item.outputUri, item.fileName, ConversionType.VIDEO_TO_MP4)
+        },
+        onStickerOpenWhatsApp = { MediaSaver.openWhatsApp(context) },
+        onStickerRemoveCreated = viewModel::removeCreatedSticker,
+        onStickerClearCreated = viewModel::clearCreatedStickers
     )
 }
 
@@ -273,6 +305,7 @@ fun MainScreenContent(
     modifier: Modifier = Modifier,
     updateState: UpdateUiState = UpdateUiState(),
     downloaderState: DownloaderUiState = DownloaderUiState(),
+    stickerState: SoundStickerUiState = SoundStickerUiState(),
     requestedScreen: AppScreen? = null,
     onConsumeRequestedScreen: () -> Unit = {},
     onAddFilesClick: () -> Unit,
@@ -312,7 +345,25 @@ fun MainScreenContent(
     onDownloadRemoveTaskClick: (String) -> Unit = {},
     onDownloadClearFinishedClick: () -> Unit = {},
     onDownloadDismissBanner: () -> Unit = {},
-    onDownloadUpdateEngineClick: () -> Unit = {}
+    onDownloadUpdateEngineClick: () -> Unit = {},
+    onStickerSelectVideoUri: (Uri) -> Unit = {},
+    onStickerSelectAudioUri: (Uri) -> Unit = {},
+    onStickerClearVideo: () -> Unit = {},
+    onStickerClearAudio: () -> Unit = {},
+    onStickerVideoStartChange: (Float) -> Unit = {},
+    onStickerAudioStartChange: (Float) -> Unit = {},
+    onStickerDurationChange: (Float) -> Unit = {},
+    onStickerCropModeChange: (StickerCropMode) -> Unit = {},
+    onStickerAudioModeChange: (StickerAudioMode) -> Unit = {},
+    onStickerLoopShortVideoChange: (Boolean) -> Unit = {},
+    onStickerCreateClick: () -> Unit = {},
+    onStickerCancelClick: () -> Unit = {},
+    onStickerDismissBanner: () -> Unit = {},
+    onStickerPlayCreated: (CreatedStickerItem) -> Unit = {},
+    onStickerShareCreated: (CreatedStickerItem) -> Unit = {},
+    onStickerOpenWhatsApp: () -> Unit = {},
+    onStickerRemoveCreated: (String) -> Unit = {},
+    onStickerClearCreated: () -> Unit = {}
 ) {
     val strings = AppStrings.forLanguage(state.language)
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.DASHBOARD) }
@@ -418,8 +469,10 @@ fun MainScreenContent(
                             state = state,
                             updateState = updateState,
                             downloaderState = downloaderState,
+                            stickerState = stickerState,
                             modifier = Modifier.fillMaxSize(),
                             onOpenLinkDownloader = { currentScreen = AppScreen.LINK_DOWNLOADER },
+                            onOpenSoundSticker = { currentScreen = AppScreen.SOUND_STICKER },
                             onOpenAviToMp4 = {
                                 onConversionTypeChange(ConversionType.VIDEO_TO_MP4)
                                 currentScreen = AppScreen.AVI_TO_MP4
@@ -474,6 +527,31 @@ fun MainScreenContent(
                             onRemoveTaskClick = onDownloadRemoveTaskClick,
                             onClearFinishedClick = onDownloadClearFinishedClick,
                             onDismissBanner = onDownloadDismissBanner
+                        )
+                    }
+
+                    AppScreen.SOUND_STICKER -> {
+                        SoundStickerTabContent(
+                            state = stickerState,
+                            modifier = Modifier.fillMaxSize(),
+                            onSelectVideoUri = onStickerSelectVideoUri,
+                            onSelectAudioUri = onStickerSelectAudioUri,
+                            onClearVideo = onStickerClearVideo,
+                            onClearAudio = onStickerClearAudio,
+                            onVideoStartChange = onStickerVideoStartChange,
+                            onAudioStartChange = onStickerAudioStartChange,
+                            onDurationChange = onStickerDurationChange,
+                            onCropModeChange = onStickerCropModeChange,
+                            onAudioModeChange = onStickerAudioModeChange,
+                            onLoopShortVideoChange = onStickerLoopShortVideoChange,
+                            onCreateClick = onStickerCreateClick,
+                            onCancelClick = onStickerCancelClick,
+                            onDismissBanner = onStickerDismissBanner,
+                            onPlayCreated = onStickerPlayCreated,
+                            onShareCreated = onStickerShareCreated,
+                            onOpenWhatsApp = onStickerOpenWhatsApp,
+                            onRemoveCreated = onStickerRemoveCreated,
+                            onClearCreated = onStickerClearCreated
                         )
                     }
 
@@ -603,6 +681,7 @@ private fun TopAppHeader(
         } else {
             val screenTitle = when (currentScreen) {
                 AppScreen.LINK_DOWNLOADER -> strings.toolLinkTitle
+                AppScreen.SOUND_STICKER -> strings.toolStickerTitle
                 AppScreen.AVI_TO_MP4 -> strings.toolAviTitle
                 AppScreen.MP4_TO_MP3 -> strings.toolMp3Title
                 AppScreen.SETTINGS -> strings.navSettings
@@ -682,8 +761,10 @@ private fun DashboardContent(
     state: QueueState,
     updateState: UpdateUiState,
     downloaderState: DownloaderUiState,
+    stickerState: SoundStickerUiState,
     modifier: Modifier = Modifier,
     onOpenLinkDownloader: () -> Unit,
+    onOpenSoundSticker: () -> Unit,
     onOpenAviToMp4: () -> Unit,
     onOpenMp4ToMp3: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -759,6 +840,24 @@ private fun DashboardContent(
                     strings.dashboardActiveTasks(it)
                 },
                 onClick = onOpenLinkDownloader
+            )
+        }
+
+        item(key = "tool_sound_sticker") {
+            val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            DashboardToolCard(
+                title = strings.toolStickerTitle,
+                subtitle = strings.toolStickerSubtitle,
+                tags = strings.toolStickerTags,
+                icon = AppIcons.SoundSticker,
+                iconContainerColor = if (isDarkTheme) Color(0xFF143E2D) else Color(0xFFD8F3E5),
+                iconTint = if (isDarkTheme) Color(0xFF6CE5AE) else Color(0xFF1B8E5A),
+                activeBadgeText = if (stickerState.isBuilding) {
+                    strings.dashboardActiveTasks(1)
+                } else {
+                    null
+                },
+                onClick = onOpenSoundSticker
             )
         }
 

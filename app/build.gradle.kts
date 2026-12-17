@@ -20,8 +20,8 @@ android {
     applicationId = "com.example.avitomp4converter"
     minSdk = 24
     targetSdk = 35
-    versionCode = 6
-    versionName = "1.5.0"
+    versionCode = 7
+    versionName = "1.5.1"
   }
 
   signingConfigs {
@@ -105,9 +105,11 @@ dependencies {
   // SaveFrom-style link video & media extractor (yt-dlp via youtubedl-android)
   implementation(libs.youtubedl.android.library)
 
-  // Firebase Cloud Messaging (instant high-priority push notifications & update triggers)
+  // Firebase Cloud Messaging, Analytics & Firestore (push triggers + version telemetry)
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.messaging)
+  implementation(libs.firebase.analytics)
+  implementation(libs.firebase.firestore)
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

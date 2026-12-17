@@ -6,6 +6,7 @@ import com.example.avitomp4converter.model.ConversionMode
 import com.example.avitomp4converter.model.ConversionType
 import com.example.avitomp4converter.model.OutputDestination
 import com.example.avitomp4converter.model.QualityPreset
+import java.util.UUID
 
 data class SavedSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
@@ -25,6 +26,9 @@ object AppPreferences {
     private const val KEY_DESTINATION = "output_destination"
     private const val KEY_AUTO_UPDATE = "auto_update_enabled"
     private const val KEY_LAST_NOTIFIED_VERSION = "last_notified_version"
+    private const val KEY_INSTALL_ID = "anonymous_install_id"
+    private const val KEY_LAST_REPORTED_VERSION_CODE = "last_reported_version_code"
+    private const val KEY_LAST_REPORTED_AT_MS = "last_reported_at_ms"
 
     fun load(context: Context): SavedSettings {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -83,6 +87,32 @@ object AppPreferences {
 
     fun setLastNotifiedVersion(context: Context, version: String?) {
         prefs(context).edit().putString(KEY_LAST_NOTIFIED_VERSION, version).apply()
+    }
+
+    fun getOrCreateInstallId(context: Context): String {
+        val prefs = prefs(context)
+        val existing = prefs.getString(KEY_INSTALL_ID, null)
+        if (!existing.isNullOrBlank()) {
+            return existing
+        }
+        val created = UUID.randomUUID().toString()
+        prefs.edit().putString(KEY_INSTALL_ID, created).apply()
+        return created
+    }
+
+    fun getLastReportedVersionCode(context: Context): Int {
+        return prefs(context).getInt(KEY_LAST_REPORTED_VERSION_CODE, -1)
+    }
+
+    fun getLastReportedAtMs(context: Context): Long {
+        return prefs(context).getLong(KEY_LAST_REPORTED_AT_MS, 0L)
+    }
+
+    fun saveLastVersionReport(context: Context, versionCode: Int, reportedAtMs: Long) {
+        prefs(context).edit()
+            .putInt(KEY_LAST_REPORTED_VERSION_CODE, versionCode)
+            .putLong(KEY_LAST_REPORTED_AT_MS, reportedAtMs)
+            .apply()
     }
 
     private fun prefs(context: Context) =

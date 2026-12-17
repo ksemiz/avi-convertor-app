@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: app_installations
+// Document ID: UUID v4 string (^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$)
+// Fields:
+//   - versionName: string (required, length 1..32) - App semantic version name (e.g., "1.5.0")
+//   - versionCode: int (required, range 1..100000) - Android integer version code
+//   - androidSdk: int (required, range 21..60) - Android Build.VERSION.SDK_INT
+//   - language: string (required, length 2..16) - Device/app BCP-47 language tag (e.g., "en", "en-US")
+//   - updatedAt: timestamp (required, must equal request.time) - Server timestamp of last heartbeat
+//
+// Note: The Android client (com.example.avitomp4converter) does not use Firebase Authentication.
+// Client reads and deletes are completely denied; analytics reads are performed server-side
+// via the Firebase Admin SDK / service account REST API, which bypasses security rules.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate string type and inclusive length bounds
+    function validStringLength(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    // Validate integer type and inclusive range bounds
+    function validIntRange(value, minVal, maxVal) {
+      return value is int && value >= minVal && value <= maxVal;
+    }
+
+    // Validate UUID document ID format
+    function isValidInstallId(installId) {
+      return installId.matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidAppInstallation(data) {
+      let fields = ['versionName', 'versionCode', 'androidSdk', 'language', 'updatedAt'];
+      return hasOnlyAllowedFields(data, fields) &&
+             hasRequiredFields(data, fields) &&
+             validStringLength(data.versionName, 1, 32) &&
+             validIntRange(data.versionCode, 1, 100000) &&
+             validIntRange(data.androidSdk, 21, 60) &&
+             validStringLength(data.language, 2, 16) &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Anonymous version telemetry heartbeats from Android installations
+    match /app_installations/{installId} {
+      allow read: if false;
+      allow delete: if false;
+      allow create, update: if isValidInstallId(installId) &&
+                               isValidAppInstallation(request.resource.data);
+    }
+
+    // Default deny for all other paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

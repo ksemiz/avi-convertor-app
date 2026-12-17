@@ -23,6 +23,9 @@ Native Kotlin + Jetpack Compose Android application (**NeLazım?** in Turkish / 
   - Subscribes every device automatically to the `all_users` topic (`AppFirebaseMessagingService` + `PushNotificationManager`).
   - High-priority data messages wake dormant devices within seconds—even if the app hasn't been opened for days—to display localized announcements or immediately trigger `GitHubUpdateManager` checks.
   - Send instant pushes directly from the workspace with `.\scripts\send-push.ps1` (zero external dependencies; runs on JDK via `scripts/SendFcmPush.java`).
+- **Version Telemetry & User Stats (`Firebase Analytics` + `Firestore`)**:
+  - Logs anonymous version properties (`app_version_name`, `app_version_code`, `app_language`) to Firebase Analytics and sends a 12-hour anonymous heartbeat to Firestore `app_installations` (`VersionTelemetryManager`).
+  - Query live per-version device counts directly from the workspace with `.\scripts\user-stats.ps1` (`scripts/UserStats.java`).
 - **GitHub Auto-Update & Push Notification**:
   - Checks `ksemiz/avi-convertor-app` (`version.json`, GitHub Releases, and repo `.apk` files) on startup and every 2 hours in the background via HTTPS-only trusted GitHub hosts.
   - Sends a high-priority notification with localized release notes whenever a new version is pushed to GitHub, verifies the downloaded APK's **SHA-256** checksum and package signature, and launches Android's standard user-confirmed update flow.
